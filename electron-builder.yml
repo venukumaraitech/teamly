@@ -1,0 +1,25 @@
+appId: app.teamly.desktop
+productName: Teamly
+directories:
+  output: dist
+  buildResources: build
+files:
+  - out/**
+  - package.json
+asarUnpack:
+  - "**/*.node"
+  - "**/node_modules/sqlite-vec*/**"
+  - "**/node_modules/onnxruntime-node/**"
+extraResources:
+  - from: resources/models
+    to: models
+mac:
+  category: public.app-category.productivity
+  target: [dmg, zip]
+win:
+  target: [nsis]
+linux:
+  target: [AppImage, deb]
+  category: Office
+publish:
+  provider: github
