@@ -2,9 +2,12 @@ name: Release
 
 # Builds the Windows installer and attaches it to a published GitHub release.
 # Add macos-latest and ubuntu-latest to the matrix to ship those too.
+# Pull requests that change dependencies or the build run a test build without uploading.
 on:
   release:
     types: [published]
+  pull_request:
+    paths: [package.json, package-lock.json, electron-builder.yml, .github/workflows/release.yml]
 
 permissions:
   contents: write
@@ -19,7 +22,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.release.tag_name }}
+          ref: ${{ github.event.release.tag_name || github.sha }}
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -29,6 +32,7 @@ jobs:
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: false
       - name: Upload installers to the release
+        if: github.event_name == 'release'
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
