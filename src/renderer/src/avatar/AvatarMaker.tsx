@@ -41,14 +41,12 @@ const seed = (): string => Math.random().toString(36).slice(2, 8)
 
 const BUDDY: Style = {
   id: 'buddy',
-  label: 'Teamly Buddy',
+  label: 'Teamly Bot',
   options: BUDDY_OPTIONS,
   categories: [
-    { id: 'body', label: 'Body', sections: [{ title: 'Color', part: 'body', kind: 'color' }] },
-    { id: 'face', label: 'Face', sections: [{ title: 'Eyes', part: 'eyes', kind: 'shape', head: true }, { title: 'Mouth', part: 'mouth', kind: 'shape', head: true }, { title: 'Cheeks', part: 'cheeks', kind: 'shape', head: true }] },
-    { id: 'extra', label: 'Glasses & more', sections: [{ title: 'Style', part: 'extra', kind: 'shape', head: true }] },
+    { id: 'head', label: 'Head', sections: [{ title: 'Finish', part: 'shell', kind: 'color' }, { title: 'Eyes', part: 'eyes', kind: 'shape', head: true }, { title: 'Glow', part: 'glow', kind: 'color' }] },
+    { id: 'outfit', label: 'Outfit', sections: [{ title: 'Style', part: 'outfit', kind: 'shape' }, { title: 'Color', part: 'outfitColor', kind: 'color' }, { title: 'Details', part: 'extra', kind: 'shape' }] },
     { id: 'hat', label: 'Headwear', sections: [{ title: 'Style', part: 'hat', kind: 'shape' }, { title: 'Color', part: 'hatColor', kind: 'color' }] },
-    { id: 'outfit', label: 'Outfit', sections: [{ title: 'Style', part: 'outfit', kind: 'shape' }, { title: 'Color', part: 'outfitColor', kind: 'color' }] },
     { id: 'item', label: 'Holding', sections: [{ title: 'Item', part: 'item', kind: 'shape' }] }
   ],
   owns: isBuddy,
@@ -169,7 +167,7 @@ export function AvatarMaker({ open, value, color, name, onClose, onSave }: { ope
             ))}
           </div>
           {!conf ? (
-            <p className="rounded-xl bg-ink-850 p-4 text-sm text-ink-300">You're using a photo. Remove it or press Randomize to build a character instead.</p>
+            <p className="rounded-xl bg-ink-850 p-4 text-sm text-ink-300">You're using a photo. Remove it or press Randomize to build one instead.</p>
           ) : (
             <div className="max-h-[420px] space-y-5 overflow-y-auto pr-1">
               {category.sections.map((s) => {
