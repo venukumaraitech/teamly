@@ -1,9 +1,19 @@
 name: Release
 
-# Builds installers for macOS, Windows and Linux and attaches them to a published GitHub release.
+# Builds the Windows installer and attaches it to a published GitHub release.
+# Add macos-latest and ubuntu-latest to the matrix to ship those too.
+# Run it by hand to rebuild installers for an existing release from the selected branch.
+# Pull requests that change dependencies or the build run a test build without uploading.
 on:
   release:
     types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag to attach installers to, built from the selected branch
+        required: true
+  pull_request:
+    paths: [package.json, package-lock.json, electron-builder.yml, .github/workflows/release.yml]
 
 permissions:
   contents: write
@@ -13,12 +23,12 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-latest, windows-latest, ubuntu-latest]
+        os: [windows-latest]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.release.tag_name }}
+          ref: ${{ github.event.release.tag_name || github.sha }}
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -28,6 +38,7 @@ jobs:
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: false
       - name: Upload installers to the release
+        if: github.event_name != 'pull_request'
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
@@ -35,4 +46,4 @@ jobs:
           shopt -s nullglob
           files=(dist/*.dmg dist/*.exe dist/*.AppImage dist/*.deb)
           if [ ${#files[@]} -eq 0 ]; then echo "No installers found"; exit 1; fi
-          gh release upload "${{ github.event.release.tag_name }}" "${files[@]}" --clobber
+          gh release upload "${{ github.event.release.tag_name || inputs.tag }}" "${files[@]}" --clobber
