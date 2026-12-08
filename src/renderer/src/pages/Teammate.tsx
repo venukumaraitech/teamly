@@ -2,6 +2,7 @@ import { Brain, Clock, Copy, FolderOpen, Pencil, Play, Plus, Trash2, Webhook } f
 import { useEffect, useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import type { MemoryItem, Teammate, TeammateInput, Trigger } from '@shared/types'
+import { AvatarMaker } from '../avatar/AvatarMaker'
 import { Chat } from '../components/Chat'
 import { TriggerEditor } from '../components/TriggerEditor'
 import { DetailHeader } from '../components/DetailHeader'
@@ -250,6 +251,7 @@ export function TeammatePage() {
   const [params] = useSearchParams()
   const conv = params.get('c')
   const [tab, setTab] = useState<Tab>(conv ? 'chat' : 'overview')
+  const [making, setMaking] = useState(false)
   const tm = useData(() => api.getTeammate(id), [id], (e) => e.type === 'teammate' && e.teammate.id === id)
   const pending = useData(() => api.listApprovals('pending'), [id], (e) => e.type === 'approval')
   useEffect(() => {
@@ -263,7 +265,11 @@ export function TeammatePage() {
     <div className="flex h-full flex-col">
       <DetailHeader
         kind="Teammate"
-        avatar={<Avatar emoji={t.avatar} color={t.color} size={40} />}
+        avatar={
+          <button onClick={() => setMaking(true)} title="Change avatar" className="rounded-full hover:opacity-90">
+            <Avatar avatar={t.avatar} color={t.color} size={48} />
+          </button>
+        }
         title={t.name}
         subtitle={
           <span className="flex items-center gap-2">
@@ -299,6 +305,7 @@ export function TeammatePage() {
         {tab === 'memory' && <MemoryTab scopeId={t.id} name={t.name} />}
         {tab === 'config' && <ProfileTab teammate={t} />}
       </div>
+      <AvatarMaker open={making} value={t.avatar} color={t.color} name={t.name} onClose={() => setMaking(false)} onSave={(a) => void api.updateTeammate(t.id, { avatar: a })} />
     </div>
   )
 }

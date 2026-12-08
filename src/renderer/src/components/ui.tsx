@@ -1,3 +1,4 @@
+import { avatarSrc, isFace } from '../avatar/face'
 import { X } from 'lucide-react'
 import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode, TextareaHTMLAttributes } from 'react'
 import { useEffect } from 'react'
@@ -99,13 +100,14 @@ export function Badge({ tone = 'neutral', children, dot }: { tone?: keyof typeof
   )
 }
 
-export function Avatar({ emoji, color, size = 36 }: { emoji: string; color: string; size?: number }) {
+export function Avatar({ avatar, color, size = 36 }: { avatar: string; color: string; size?: number }) {
+  const src = avatarSrc(avatar)
   return (
     <span
-      className="inline-flex shrink-0 items-center justify-center rounded-full"
-      style={{ width: size, height: size, background: `${color}1f`, boxShadow: `inset 0 0 0 1px ${color}40`, fontSize: size * 0.5 }}
+      className="inline-flex shrink-0 items-center justify-center overflow-hidden rounded-full"
+      style={{ width: size, height: size, background: `${color}26`, boxShadow: `inset 0 0 0 1px ${color}40`, fontSize: size * 0.5 }}
     >
-      {emoji}
+      {src ? <img src={src} alt="" draggable={false} className="h-full w-full object-cover" style={isFace(avatar) ? { transform: size < 120 ? 'translateY(12%) scale(1.3)' : 'translateY(4%) scale(1.05)' } : undefined} /> : avatar}
     </span>
   )
 }
@@ -168,7 +170,7 @@ export function Modal({ open, onClose, title, children, wide }: { open: boolean;
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 p-6" onMouseDown={onClose}>
       <div
-        className={cx('max-h-full w-full overflow-y-auto rounded-2xl border border-ink-700 bg-white shadow-2xl', wide ? 'max-w-3xl' : 'max-w-lg')}
+        className={cx('max-h-full w-full overflow-y-auto rounded-2xl border border-ink-700 bg-white shadow-2xl', wide ? 'max-w-4xl' : 'max-w-lg')}
         onMouseDown={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between border-b border-ink-700 px-5 py-3.5">

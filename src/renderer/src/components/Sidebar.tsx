@@ -115,7 +115,7 @@ export function Sidebar({ teammates, groups, active, pending }: { teammates: Tea
               }
             >
               <span className="relative">
-                <Avatar emoji={t.avatar} color={t.color} size={38} />
+                <Avatar avatar={t.avatar} color={t.color} size={38} />
                 <span className={cx('absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full border-2 border-side', DOT[t.status])} />
               </span>
               {!collapsed && (
@@ -139,7 +139,7 @@ export function Sidebar({ teammates, groups, active, pending }: { teammates: Tea
                   const m = byId.get(id)
                   return m ? (
                     <span key={id} className="rounded-full ring-2 ring-side">
-                      <Avatar emoji={m.avatar} color={m.color} size={28} />
+                      <Avatar avatar={m.avatar} color={m.color} size={28} />
                     </span>
                   ) : null
                 })}

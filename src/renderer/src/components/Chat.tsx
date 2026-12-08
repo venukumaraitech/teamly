@@ -76,7 +76,7 @@ function Thread({ teammate, conversationId }: { teammate: Teammate; conversation
         const calls: { id: string; name: string; arguments: string }[] = m.toolCalls ? JSON.parse(m.toolCalls) : []
         return (
           <div key={m.id} className="flex gap-3">
-            <Avatar emoji={teammate.avatar} color={teammate.color} size={28} />
+            <Avatar avatar={teammate.avatar} color={teammate.color} size={28} />
             <div className="min-w-0 flex-1 space-y-2">
               {m.content && <div className="prose-chat text-sm leading-relaxed text-ink-100" dangerouslySetInnerHTML={{ __html: renderMarkdown(m.content) }} />}
               {calls.map((c) => (
@@ -88,7 +88,7 @@ function Thread({ teammate, conversationId }: { teammate: Teammate; conversation
       })}
       {busy && (
         <div className="flex gap-3">
-          <Avatar emoji={teammate.avatar} color={teammate.color} size={28} />
+          <Avatar avatar={teammate.avatar} color={teammate.color} size={28} />
           <div className="min-w-0 flex-1 text-sm text-ink-100">
             {draft ? (
               <div className="prose-chat leading-relaxed" dangerouslySetInnerHTML={{ __html: renderMarkdown(draft) }} />
@@ -172,7 +172,7 @@ export function Chat({ teammate, initialConversation, group }: { teammate: Teamm
             <Thread teammate={teammate} conversationId={active} />
           ) : (
             <div className="flex h-full flex-col items-center justify-center px-6 text-center">
-              <Avatar emoji={teammate.avatar} color={teammate.color} size={56} />
+              <Avatar avatar={teammate.avatar} color={teammate.color} size={56} />
               <p className="mt-4 text-lg font-medium">What should {group ? group.name : teammate.name} work on?</p>
               <p className="mt-1 max-w-sm text-sm text-ink-400">
                 {group

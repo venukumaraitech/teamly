@@ -124,6 +124,9 @@ const MIGRATIONS: string[] = [
   );
   CREATE INDEX conversations_group ON conversations(group_id);
   CREATE INDEX tasks_group ON tasks(group_id);
+  `,
+  `
+  UPDATE teammates SET avatar = 'face:' || name WHERE avatar NOT LIKE 'face:%' AND avatar NOT LIKE 'data:image/%';
   `
 ]
 

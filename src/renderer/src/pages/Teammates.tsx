@@ -44,7 +44,7 @@ export function TeammatesPage() {
                   <tr key={t.id} className="hover:bg-ink-850/60">
                     <td className="px-5 py-3.5">
                       <Link to={`/teammates/${t.id}`} className="flex items-center gap-2.5 font-medium hover:underline">
-                        <Avatar emoji={t.avatar} color={t.color} size={30} />
+                        <Avatar avatar={t.avatar} color={t.color} size={30} />
                         {t.name}
                       </Link>
                     </td>

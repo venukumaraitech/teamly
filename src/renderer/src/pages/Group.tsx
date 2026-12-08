@@ -36,7 +36,7 @@ function GroupForm({ value, onChange, teammates }: { value: GroupInput; onChange
                   <span className={cx('flex h-5 w-5 items-center justify-center rounded-md border', isMember ? 'border-ink-100 bg-ink-100 text-white' : 'border-ink-600')}>
                     {isMember && <Check size={12} />}
                   </span>
-                  <Avatar emoji={t.avatar} color={t.color} size={30} />
+                  <Avatar avatar={t.avatar} color={t.color} size={30} />
                   <span>
                     <span className="block text-sm font-medium">{t.name}</span>
                     <span className="block text-xs text-ink-400">{t.role}</span>
@@ -195,7 +195,7 @@ export function GroupPage() {
                 const m = byId.get(t.teammateId)
                 return (
                   <button key={t.id} onClick={() => nav(t.source === 'group' ? `/teammates/${t.teammateId}?c=${t.conversationId}` : `/groups/${g.id}?c=${t.conversationId}`)} className="flex w-full items-center gap-3 px-5 py-3.5 text-left hover:bg-ink-850">
-                    {m && <Avatar emoji={m.avatar} color={m.color} size={28} />}
+                    {m && <Avatar avatar={m.avatar} color={m.color} size={28} />}
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-[15px]">{t.title}</p>
                       <p className="text-[13px] text-ink-400">

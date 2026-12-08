@@ -111,7 +111,7 @@ export function HomePage() {
                   const tm = byId.get(t.teammateId)
                   return (
                     <Link key={t.id} to={`/teammates/${t.teammateId}?c=${t.conversationId}`} className="flex items-center gap-3 px-4 py-3 hover:bg-ink-850">
-                      {tm && <Avatar emoji={tm.avatar} color={tm.color} size={28} />}
+                      {tm && <Avatar avatar={tm.avatar} color={tm.color} size={28} />}
                       <div className="min-w-0 flex-1">
                         <p className="truncate text-sm">{t.title}</p>
                         <p className="text-[11px] text-ink-400">
@@ -135,7 +135,7 @@ export function HomePage() {
               <div className="space-y-2">
                 {(d?.teammates ?? []).map((t) => (
                   <Link key={t.id} to={`/teammates/${t.id}`} className="flex items-center gap-3 rounded-xl border border-ink-700 bg-white p-3 hover:border-ink-600">
-                    <Avatar emoji={t.avatar} color={t.color} size={34} />
+                    <Avatar avatar={t.avatar} color={t.color} size={34} />
                     <div className="min-w-0 flex-1">
                       <p className="text-sm font-medium">{t.name}</p>
                       <p className="truncate text-xs text-ink-400">{t.role}</p>

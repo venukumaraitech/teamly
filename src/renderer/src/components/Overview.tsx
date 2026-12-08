@@ -26,7 +26,7 @@ export function MembersTable({ members, leaderId, defaultModel }: { members: Tea
             <tr key={m.id} className="hover:bg-ink-850/60">
               <td className="px-5 py-3.5">
                 <Link to={`/teammates/${m.id}`} className="flex items-center gap-2.5 hover:underline">
-                  <Avatar emoji={m.avatar} color={m.color} size={26} />
+                  <Avatar avatar={m.avatar} color={m.color} size={26} />
                   {m.name}
                   {m.id === leaderId && <span className="rounded-md bg-ink-800 px-2 py-0.5 text-[13px] text-ink-400">Leader</span>}
                 </Link>

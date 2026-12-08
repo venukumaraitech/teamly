@@ -24,7 +24,7 @@ export function ApprovalCard({ approval, teammate }: { approval: Approval; teamm
   return (
     <div className="rounded-xl border border-ink-700 bg-ink-900 p-4">
       <div className="flex items-start gap-3">
-        {teammate && <Avatar emoji={teammate.avatar} color={teammate.color} size={32} />}
+        {teammate && <Avatar avatar={teammate.avatar} color={teammate.color} size={32} />}
         <div className="min-w-0 flex-1">
           <p className="text-sm">
             <span className="font-medium">{teammate?.name ?? 'A teammate'}</span> <span className="text-ink-400">wants to</span>

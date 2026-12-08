@@ -37,7 +37,7 @@ export function BoardPage() {
                       <p className="line-clamp-3 text-[14px] text-ink-100">{t.title}</p>
                       {t.error && <p className="mt-1 line-clamp-2 text-[12px] text-rose-400">{t.error}</p>}
                       <div className="mt-2.5 flex items-center gap-2 text-[12px] text-ink-400">
-                        {m && <Avatar emoji={m.avatar} color={m.color} size={20} />}
+                        {m && <Avatar avatar={m.avatar} color={m.color} size={20} />}
                         <span className="truncate">{m?.name}</span>
                         <span>·</span>
                         <span>{t.source === 'group' ? 'hand-off' : t.source}</span>

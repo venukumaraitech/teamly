@@ -46,7 +46,7 @@ export function TalentPage() {
           {list.map((t) => (
             <div key={t.templateId} className="flex flex-col rounded-2xl border border-ink-700 bg-white p-5 hover:border-ink-600">
               <div className="flex items-center gap-3">
-                <Avatar emoji={t.avatar} color={t.color} size={48} />
+                <Avatar avatar={t.avatar} color={t.color} size={48} />
                 <div>
                   <p className="text-[17px] font-semibold">{t.role}</p>
                   <p className="text-[13px] text-ink-400">{t.category}</p>

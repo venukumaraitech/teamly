@@ -1,15 +1,18 @@
-import { ShieldCheck } from 'lucide-react'
+import { Paintbrush, ShieldCheck } from 'lucide-react'
+import { useState } from 'react'
+import { AvatarMaker } from '../avatar/AvatarMaker'
 import type { Skill, TeammateInput, ToolInfo } from '@shared/types'
 import { api, useData } from '../lib'
 import { ModelPicker } from './ModelPicker'
 import { Avatar, Field, Input, Textarea, Toggle, cx } from './ui'
 
-const EMOJIS = ['🛠️', '🧭', '🔎', '📊', '🧪', '✍️', '🎧', '🛡️', '📦', '🧠', '🚀', '🌱']
+const QUICK = ['Ada', 'Milo', 'Iris', 'Kai', 'Nova', 'Tess', 'Pip', 'Quinn'].map((s) => `face:${s}`)
 const COLORS = ['#5B5BD6', '#E5484D', '#12A594', '#F5B544', '#3E9BFF', '#D864D8', '#30A46C', '#F76B15']
 
 export function TeammateForm({ value, onChange }: { value: TeammateInput; onChange: (v: TeammateInput) => void }) {
   const tools = useData(() => api.tools(), [])
   const skills = useData(() => api.listSkills(), [])
+  const [making, setMaking] = useState(false)
   const set = <K extends keyof TeammateInput>(k: K, v: TeammateInput[K]): void => onChange({ ...value, [k]: v })
 
   const toggleTool = (t: ToolInfo, on: boolean): void => {
@@ -33,17 +36,25 @@ export function TeammateForm({ value, onChange }: { value: TeammateInput; onChan
     <div className="space-y-8">
       <section className="grid grid-cols-[auto_1fr] gap-6">
         <div className="flex flex-col items-center gap-3">
-          <Avatar emoji={value.avatar} color={value.color} size={72} />
+          <button type="button" onClick={() => setMaking(true)} className="group relative rounded-full" title="Customize avatar">
+            <Avatar avatar={value.avatar} color={value.color} size={88} />
+            <span className="absolute bottom-0 right-0 flex h-7 w-7 items-center justify-center rounded-full border border-ink-700 bg-white text-ink-300 shadow-sm group-hover:text-ink-100">
+              <Paintbrush size={13} />
+            </span>
+          </button>
           <div className="grid grid-cols-4 gap-1">
-            {EMOJIS.map((e) => (
-              <button key={e} type="button" onClick={() => set('avatar', e)} className={cx('h-7 w-7 rounded-md text-base hover:bg-ink-800', value.avatar === e && 'bg-ink-800 ring-1 ring-brand-500')}>
-                {e}
+            {QUICK.map((a) => (
+              <button key={a} type="button" onClick={() => set('avatar', a)} className={cx('rounded-full p-0.5', value.avatar === a && 'ring-2 ring-ink-100')}>
+                <Avatar avatar={a} color={value.color} size={28} />
               </button>
             ))}
           </div>
+          <button type="button" onClick={() => setMaking(true)} className="text-[13px] font-medium text-brand-500 hover:underline">
+            Customize avatar
+          </button>
           <div className="flex gap-1">
             {COLORS.map((c) => (
-              <button key={c} type="button" onClick={() => set('color', c)} aria-label={`Color ${c}`} className={cx('h-4 w-4 rounded-full', value.color === c && 'ring-2 ring-white/70 ring-offset-1 ring-offset-ink-900')} style={{ background: c }} />
+              <button key={c} type="button" onClick={() => set('color', c)} aria-label={`Color ${c}`} className={cx('h-4 w-4 rounded-full', value.color === c && 'ring-2 ring-ink-100 ring-offset-1')} style={{ background: c }} />
             ))}
           </div>
         </div>
@@ -130,6 +141,7 @@ export function TeammateForm({ value, onChange }: { value: TeammateInput; onChan
           })}
         </div>
       </section>
+      <AvatarMaker open={making} value={value.avatar} color={value.color} name={value.name} onClose={() => setMaking(false)} onSave={(a) => set('avatar', a)} />
     </div>
   )
 }

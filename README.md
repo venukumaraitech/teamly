@@ -66,3 +66,6 @@ npm test             # runs under Electron's Node if native modules were built f
 2. Bot token scopes: `app_mentions:read`, `chat:write`, `chat:write.customize`, `channels:history`, `groups:history`, `im:history`, `reactions:write`.
 3. Subscribe to bot events `app_mention` and `message.im`, install the app, and invite the bot to your channels.
 4. Paste both tokens in Teamly → Settings → Slack.
+
+## Credits
+Teammate faces use the [Avataaars](https://avataaars.com/) design by Pablo Stanley (free for personal and commercial use), rendered with [DiceBear](https://www.dicebear.com/) (MIT).

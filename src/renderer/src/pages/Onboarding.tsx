@@ -152,7 +152,7 @@ export function Onboarding({ settings, onDone }: { settings: Settings; onDone: (
                         onClick={() => setPicked(on ? picked.filter((x) => x !== t.templateId) : [...picked, t.templateId])}
                         className={cx('flex w-full items-center gap-3 rounded-xl border p-3 text-left transition-colors', on ? 'border-brand-500 bg-brand-500/10' : 'border-ink-700 hover:border-ink-600')}
                       >
-                        <Avatar emoji={t.avatar} color={t.color} size={40} />
+                        <Avatar avatar={t.avatar} color={t.color} size={40} />
                         <div className="flex-1">
                           <p className="text-sm font-medium">
                             {t.name} <span className="font-normal text-ink-400">· {t.role}</span>

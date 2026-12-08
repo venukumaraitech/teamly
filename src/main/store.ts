@@ -132,6 +132,23 @@ const toSkill = (r: Row): Skill => ({
 })
 
 /** All reads and writes to the local database, plus a change feed for the UI. */
+const PHOTO = /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/
+const MAX_PHOTO = 400_000
+
+/** Avatars are a generated face ("face:...") or a small uploaded photo. Emoji from older versions are still accepted. */
+export function checkAvatar(avatar: string): void {
+  if (avatar.startsWith('face:')) {
+    if (avatar.length > 1000) throw new Error('Avatar is too long')
+    return
+  }
+  if (avatar.startsWith('data:')) {
+    if (!PHOTO.test(avatar)) throw new Error('Avatar photo must be a PNG, JPEG or WebP image')
+    if (avatar.length > MAX_PHOTO) throw new Error('Avatar photo is too large')
+    return
+  }
+  if ([...avatar].length > 4) throw new Error('Avatar must be a face or a photo')
+}
+
 export class Store {
   readonly events = new EventEmitter()
 
@@ -157,6 +174,7 @@ export class Store {
   }
 
   createTeammate(input: TeammateInput): Teammate {
+    checkAvatar(input.avatar)
     const id = newId()
     this.db
       .prepare(
@@ -186,6 +204,7 @@ export class Store {
     const cur = this.getTeammate(id)
     if (!cur) throw new Error('Teammate not found')
     const next = { ...cur, ...input }
+    checkAvatar(next.avatar)
     this.db
       .prepare(
         `UPDATE teammates SET name=?, role=?, avatar=?, color=?, instructions=?, boundaries=?, tools=?, approval_tools=?, skill_ids=?, model=? WHERE id=?`

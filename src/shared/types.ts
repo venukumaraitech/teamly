@@ -6,7 +6,7 @@ export interface Teammate {
   id: string
   name: string
   role: string
-  avatar: string // emoji or initials
+  avatar: string // 'face:<seed>' for a generated face, or a 'data:image/...' URL for an uploaded photo
   color: string // accent color hex
   instructions: string
   boundaries: string

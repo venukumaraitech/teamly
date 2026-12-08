@@ -52,7 +52,7 @@ export function AutonomousPage() {
                         </p>
                         <p className="mt-0.5 line-clamp-1 max-w-md text-[13px] text-ink-400">{t.prompt}</p>
                       </td>
-                      <td className="px-5 py-3.5">{m && <span className="flex items-center gap-2"><Avatar emoji={m.avatar} color={m.color} size={24} />{m.name}</span>}</td>
+                      <td className="px-5 py-3.5">{m && <span className="flex items-center gap-2"><Avatar avatar={m.avatar} color={m.color} size={24} />{m.name}</span>}</td>
                       <td className="px-5 py-3.5">
                         {t.kind === 'schedule' ? (
                           <span className="font-mono text-[13px]">{t.schedule}</span>
