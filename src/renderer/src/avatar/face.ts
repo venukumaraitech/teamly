@@ -1,48 +1,48 @@
 import { createAvatar } from '@dicebear/core'
-import * as avataaars from '@dicebear/avataaars'
+import * as notionists from '@dicebear/notionists'
 import { BUDDY_KEYS, type BuddyConfig, buddySvg } from './buddy'
 
 /**
  * Teammate avatars are stored as one string:
- * - `face:<seed>`: a face generated from the seed
- * - `face:seed=...&top=bob&hairColor=2c1b18...`: a face built in the avatar maker
+ * - `face:<seed>`: a line-art portrait generated from the seed
+ * - `face:seed=...&hair=variant12&bg=8a9a7b...`: a portrait built in the avatar maker
+ * - `buddy:...`: the Teamly Bot mascot (see buddy.ts)
  * - `data:image/...`: an uploaded photo
  */
 export type FaceConfig = {
   seed: string
-  top?: string
-  hairColor?: string
-  skinColor?: string
+  hair?: string
   eyes?: string
-  eyebrows?: string
-  mouth?: string
-  facialHair?: string
-  facialHairColor?: string
-  accessories?: string
-  clothing?: string
-  clothesColor?: string
-  hatColor?: string
+  brows?: string
+  nose?: string
+  lips?: string
+  glasses?: string
+  beard?: string
+  body?: string
+  gesture?: string
+  bg?: string
 }
 
 export const NONE = 'none'
-const KEYS: (keyof FaceConfig)[] = ['seed', 'top', 'hairColor', 'skinColor', 'eyes', 'eyebrows', 'mouth', 'facialHair', 'facialHairColor', 'accessories', 'clothing', 'clothesColor', 'hatColor']
+const KEYS: (keyof FaceConfig)[] = ['seed', 'hair', 'eyes', 'brows', 'nose', 'lips', 'glasses', 'beard', 'body', 'gesture', 'bg']
 
-const props = avataaars.schema.properties as Record<string, { items?: { enum?: string[] }; default?: unknown }>
-const list = (k: string): string[] => props[k]?.items?.enum ?? (props[k]?.default as string[]) ?? []
+const props = notionists.schema.properties as Record<string, { items?: { enum?: string[] } }>
+const list = (k: string): string[] => [...(props[k]?.items?.enum ?? [])].sort()
+
+/** Muted card colors that suit black line art. */
+export const FACE_BACKGROUNDS = ['8fa382', '8e8ab0', 'a39486', 'a9adb5', '86a3b8', 'c9ad8c', 'b89494', '9fb5a8', 'd6cfc4', 'f1efea']
 
 export const OPTIONS = {
-  top: list('top'),
-  hairColor: list('hairColor'),
-  skinColor: list('skinColor'),
+  hair: list('hair'),
   eyes: list('eyes'),
-  eyebrows: list('eyebrows'),
-  mouth: list('mouth'),
-  facialHair: list('facialHair'),
-  facialHairColor: list('facialHairColor'),
-  accessories: list('accessories'),
-  clothing: list('clothing'),
-  clothesColor: list('clothesColor'),
-  hatColor: list('hatColor')
+  brows: list('brows'),
+  nose: list('nose'),
+  lips: list('lips'),
+  glasses: list('glasses'),
+  beard: list('beard'),
+  body: list('body'),
+  gesture: list('gesture'),
+  bg: FACE_BACKGROUNDS
 }
 
 export const isFace = (v: string): boolean => v.startsWith('face:')
@@ -66,44 +66,37 @@ export function serializeFace(c: FaceConfig): string {
   return `face:${p.toString()}`
 }
 
-const one = (v: string | undefined): { list?: string[]; prob?: number } =>
-  v === undefined ? {} : v === NONE ? { prob: 0 } : { list: [v], prob: 100 }
-
-// Faces generated from a seed alone stick to friendly expressions; the avatar maker can pick any.
-const FRIENDLY = {
-  eyes: ['default', 'happy', 'side', 'squint', 'wink'],
-  eyebrows: ['default', 'defaultNatural', 'raisedExcited', 'raisedExcitedNatural', 'flatNatural'],
-  mouth: ['default', 'smile', 'twinkle', 'serious']
+function seededBg(seed: string): string {
+  let h = 0
+  for (let i = 0; i < seed.length; i++) h = (h * 31 + seed.charCodeAt(i)) >>> 0
+  return FACE_BACKGROUNDS[h % 8]
 }
+
+/** Optional parts: a value turns the part on, "none" turns it off, unset leaves it to the seed. */
+const optional = (name: string, v: string | undefined, seedProb: number): Record<string, unknown> =>
+  v === undefined ? { [`${name}Probability`]: seedProb } : v === NONE ? { [`${name}Probability`]: 0 } : { [name]: [v], [`${name}Probability`]: 100 }
 
 const cache = new Map<string, string>()
 
-/** Renders a face config to an SVG data URI. Cached, since lists render many of these. */
+/** Renders a portrait config to an SVG data URI. Cached, since lists render many of these. */
 export function faceUri(c: FaceConfig): string {
   const key = serializeFace(c)
   const hit = cache.get(key)
   if (hit) return hit
-  const top = one(c.top)
-  const beard = one(c.facialHair)
-  const acc = one(c.accessories)
-  const uri = createAvatar(avataaars, {
+  const uri = createAvatar(notionists, {
     seed: c.seed,
-    ...(top.list && { top: top.list as never }),
-    ...(top.prob !== undefined && { topProbability: top.prob }),
-    ...(beard.list && { facialHair: beard.list as never }),
-    ...(beard.prob !== undefined && { facialHairProbability: beard.prob }),
-    ...(acc.list && { accessories: acc.list as never }),
-    ...(acc.prob !== undefined && { accessoriesProbability: acc.prob }),
-    ...(c.hairColor && { hairColor: [c.hairColor] }),
-    ...(c.skinColor && { skinColor: [c.skinColor] }),
-    eyes: (c.eyes ? [c.eyes] : FRIENDLY.eyes) as never,
-    eyebrows: (c.eyebrows ? [c.eyebrows] : FRIENDLY.eyebrows) as never,
-    mouth: (c.mouth ? [c.mouth] : FRIENDLY.mouth) as never,
-    ...(c.facialHairColor && { facialHairColor: [c.facialHairColor] }),
-    ...(c.clothing && { clothing: [c.clothing] as never }),
-    ...(c.clothesColor && { clothesColor: [c.clothesColor] }),
-    ...(c.hatColor && { hatColor: [c.hatColor] })
-  }).toDataUri()
+    backgroundColor: [c.bg ?? seededBg(c.seed)],
+    bodyIconProbability: 0,
+    ...(c.hair && { hair: [c.hair] }),
+    ...(c.eyes && { eyes: [c.eyes] }),
+    ...(c.brows && { brows: [c.brows] }),
+    ...(c.nose && { nose: [c.nose] }),
+    ...(c.lips && { lips: [c.lips] }),
+    ...(c.body && { body: [c.body] }),
+    ...optional('glasses', c.glasses, 20),
+    ...optional('beard', c.beard, 10),
+    ...optional('gesture', c.gesture, 0)
+  } as never).toDataUri()
   if (cache.size > 2000) cache.clear()
   cache.set(key, uri)
   return uri
@@ -143,9 +136,11 @@ export function buddyUri(c: BuddyConfig, crop: boolean): string {
 export const avatarSrc = (v: string, crop = true): string | null =>
   isPhoto(v) ? v : isFace(v) ? faceUri(parseFace(v)) : isBuddy(v) ? buddyUri(parseBuddy(v), crop) : null
 
-/** Turns an option id like "shortCurly" or "winterHat02" into "Short curly" / "Winter hat 2". */
+/** Turns an option id like "variant07" or "waveOkLongArms" into "7" / "Wave ok long arms". */
 export const labelFor = (id: string): string => {
   if (id === NONE) return 'None'
+  const v = /^variant0*(\d+)$/.exec(id)
+  if (v) return `Style ${v[1]}`
   const s = id.replace(/0?(\d+)$/, ' $1').replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase()
   return s.charAt(0).toUpperCase() + s.slice(1)
 }
@@ -168,4 +163,11 @@ export async function photoFromFile(file: File): Promise<string> {
   } finally {
     URL.revokeObjectURL(url)
   }
+}
+
+/** Background color behind a portrait, so wide cards can extend it past the square image. */
+export function avatarBg(v: string): string | undefined {
+  if (!isFace(v)) return undefined
+  const c = parseFace(v)
+  return `#${c.bg ?? seededBg(c.seed)}`
 }

@@ -63,12 +63,13 @@ const PERSON: Style = {
   label: 'Person',
   options: OPTIONS,
   categories: [
-    { id: 'hair', label: 'Hair', sections: [{ title: 'Style', part: 'top', kind: 'shape', none: true }, { title: 'Hair color', part: 'hairColor', kind: 'color' }, { title: 'Hat color', part: 'hatColor', kind: 'color' }] },
-    { id: 'face', label: 'Face', sections: [{ title: 'Eyes', part: 'eyes', kind: 'shape' }, { title: 'Eyebrows', part: 'eyebrows', kind: 'shape' }, { title: 'Mouth', part: 'mouth', kind: 'shape' }] },
-    { id: 'skin', label: 'Skin', sections: [{ title: 'Skin tone', part: 'skinColor', kind: 'color' }] },
-    { id: 'beard', label: 'Facial hair', sections: [{ title: 'Style', part: 'facialHair', kind: 'shape', none: true }, { title: 'Color', part: 'facialHairColor', kind: 'color' }] },
-    { id: 'glasses', label: 'Glasses', sections: [{ title: 'Style', part: 'accessories', kind: 'shape', none: true }] },
-    { id: 'outfit', label: 'Outfit', sections: [{ title: 'Clothes', part: 'clothing', kind: 'shape' }, { title: 'Color', part: 'clothesColor', kind: 'color' }] }
+    { id: 'hair', label: 'Hair', sections: [{ title: 'Style', part: 'hair', kind: 'shape' }] },
+    { id: 'face', label: 'Face', sections: [{ title: 'Eyes', part: 'eyes', kind: 'shape' }, { title: 'Eyebrows', part: 'brows', kind: 'shape' }, { title: 'Nose', part: 'nose', kind: 'shape' }, { title: 'Mouth', part: 'lips', kind: 'shape' }] },
+    { id: 'glasses', label: 'Glasses', sections: [{ title: 'Style', part: 'glasses', kind: 'shape', none: true }] },
+    { id: 'beard', label: 'Beard', sections: [{ title: 'Style', part: 'beard', kind: 'shape', none: true }] },
+    { id: 'clothes', label: 'Clothes', sections: [{ title: 'Style', part: 'body', kind: 'shape' }] },
+    { id: 'pose', label: 'Hands', sections: [{ title: 'Gesture', part: 'gesture', kind: 'shape', none: true }] },
+    { id: 'bg', label: 'Background', sections: [{ title: 'Color', part: 'bg', kind: 'color' }] }
   ],
   owns: isFace,
   parse: (v) => parseFace(v) as Conf,
@@ -76,38 +77,36 @@ const PERSON: Style = {
   thumb: (c) => faceUri(c as FaceConfig),
   random: () => ({
     seed: seed(),
-    top: pick(OPTIONS.top),
-    hairColor: pick(OPTIONS.hairColor),
-    skinColor: pick(OPTIONS.skinColor),
-    eyes: pick(['default', 'happy', 'side', 'squint', 'wink', 'surprised']),
-    eyebrows: pick(['default', 'defaultNatural', 'raisedExcited', 'flatNatural', 'upDown']),
-    mouth: pick(['default', 'smile', 'twinkle', 'serious', 'tongue']),
-    facialHair: Math.random() < 0.25 ? pick(OPTIONS.facialHair) : NONE,
-    facialHairColor: pick(OPTIONS.facialHairColor),
-    accessories: Math.random() < 0.3 ? pick(OPTIONS.accessories.filter((a) => a !== 'eyepatch')) : NONE,
-    clothing: pick(OPTIONS.clothing),
-    clothesColor: pick(OPTIONS.clothesColor),
-    hatColor: pick(OPTIONS.hatColor)
+    hair: pick(OPTIONS.hair),
+    eyes: pick(OPTIONS.eyes),
+    brows: pick(OPTIONS.brows),
+    nose: pick(OPTIONS.nose),
+    lips: pick(OPTIONS.lips),
+    glasses: Math.random() < 0.3 ? pick(OPTIONS.glasses) : NONE,
+    beard: Math.random() < 0.2 ? pick(OPTIONS.beard) : NONE,
+    body: pick(OPTIONS.body),
+    gesture: NONE,
+    bg: pick(OPTIONS.bg)
   }),
   initial: (name) => `face:${name || 'teamly'}`
 }
 
-const STYLES = [BUDDY, PERSON]
+const STYLES = [PERSON, BUDDY]
 
-/** Avatar maker: build a Teamly Buddy or a person part by part, roll a random one, or upload a photo. */
+/** Avatar maker: build a person or a Teamly Bot part by part, roll a random one, or upload a photo. */
 export function AvatarMaker({ open, value, color, name, onClose, onSave }: { open: boolean; value: string; color: string; name: string; onClose: () => void; onSave: (avatar: string) => void }) {
   const [draft, setDraft] = useState(value)
-  const [styleId, setStyleId] = useState<Style['id']>('buddy')
-  const [cat, setCat] = useState(BUDDY.categories[0].id)
+  const [styleId, setStyleId] = useState<Style['id']>('person')
+  const [cat, setCat] = useState(PERSON.categories[0].id)
   const [err, setErr] = useState<string | null>(null)
   const file = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
     if (!open) return
     const owner = STYLES.find((s) => s.owns(value))
-    setStyleId(owner?.id ?? 'buddy')
-    setCat((owner ?? BUDDY).categories[0].id)
-    setDraft(owner || isPhoto(value) ? value : BUDDY.initial(name))
+    setStyleId(owner?.id ?? 'person')
+    setCat((owner ?? PERSON).categories[0].id)
+    setDraft(owner || isPhoto(value) ? value : PERSON.initial(name))
     setErr(null)
   }, [open, value, name])
 
@@ -186,7 +185,7 @@ export function AvatarMaker({ open, value, color, name, onClose, onSave }: { ope
                       <div className="grid grid-cols-5 gap-2">
                         {opts.map((o) => (
                           <button key={o} onClick={() => set(s.part, o)} title={labelFor(o)} className={cx('flex flex-col items-center gap-1 rounded-xl border p-1.5', current === o ? 'border-ink-100 bg-ink-850' : 'border-ink-700 hover:border-ink-600')}>
-                            <img src={style.thumb({ ...conf, [s.part]: o }, !!s.head)} alt="" className={cx('w-16', s.head || style.id === 'person' ? 'h-16' : 'h-20')} loading="lazy" />
+                            <img src={style.thumb({ ...conf, [s.part]: o }, !!s.head)} alt="" className={cx('w-16', s.head || style.id === 'person' ? 'h-16 rounded-lg' : 'h-20')} loading="lazy" />
                             <span className="w-full truncate text-center text-[11px] text-ink-400">{labelFor(o)}</span>
                           </button>
                         ))}

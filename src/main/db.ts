@@ -126,7 +126,7 @@ const MIGRATIONS: string[] = [
   CREATE INDEX tasks_group ON tasks(group_id);
   `,
   `
-  UPDATE teammates SET avatar = 'buddy:' || name WHERE avatar NOT LIKE 'buddy:%' AND avatar NOT LIKE 'face:%' AND avatar NOT LIKE 'data:image/%';
+  UPDATE teammates SET avatar = 'face:' || name WHERE avatar NOT LIKE 'buddy:%' AND avatar NOT LIKE 'face:%' AND avatar NOT LIKE 'data:image/%';
   `
 ]
 

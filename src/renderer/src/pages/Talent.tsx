@@ -1,7 +1,8 @@
 import { Plus, ShieldCheck, Sparkles } from 'lucide-react'
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Avatar, Button, PageHeader, cx } from '../components/ui'
+import { avatarBg, avatarSrc } from '../avatar/face'
+import { Button, PageHeader, cx } from '../components/ui'
 import { api, useData } from '../lib'
 
 export function TalentPage() {
@@ -44,13 +45,14 @@ export function TalentPage() {
         </div>
         <div className="grid grid-cols-3 gap-4">
           {list.map((t) => (
-            <div key={t.templateId} className="flex flex-col rounded-2xl border border-ink-700 bg-white p-5 hover:border-ink-600">
-              <div className="flex items-center gap-3">
-                <Avatar avatar={t.avatar} color={t.color} size={48} />
-                <div>
-                  <p className="text-[17px] font-semibold">{t.role}</p>
-                  <p className="text-[13px] text-ink-400">{t.category}</p>
-                </div>
+            <div key={t.templateId} className="flex flex-col overflow-hidden rounded-2xl border border-ink-700 bg-white hover:border-ink-600 hover:shadow-[0_4px_16px_rgba(0,0,0,0.06)]">
+              <div className="flex h-48 justify-center overflow-hidden pt-3" style={{ background: avatarBg(t.avatar) ?? `${t.color}26` }}>
+                <img src={avatarSrc(t.avatar, false) ?? ''} alt="" className="h-full w-auto" />
+              </div>
+              <div className="flex flex-1 flex-col p-5 pt-4">
+              <div>
+                <p className="text-[17px] font-semibold">{t.role}</p>
+                <p className="text-[13px] text-ink-400">{t.name} · {t.category}</p>
               </div>
               <p className="mt-3 flex-1 text-[14px] text-ink-300">{t.blurb}</p>
               <div className="mt-4 flex flex-wrap gap-1.5">
@@ -67,6 +69,7 @@ export function TalentPage() {
                 <Button size="sm" variant="primary" disabled={busy === t.templateId} onClick={() => void hire(t.templateId)}>
                   Hire {t.name}
                 </Button>
+              </div>
               </div>
             </div>
           ))}

@@ -8,7 +8,7 @@ import { api, useData } from '../lib'
 const BLANK: TeammateInput = {
   name: '',
   role: '',
-  avatar: 'buddy:Sage',
+  avatar: 'face:Sage',
   color: '#3E9BFF',
   instructions: '',
   boundaries: 'Never delete data. Ask before contacting anyone outside the team.',
@@ -48,7 +48,7 @@ export function NewTeammatePage() {
       <PageHeader title="New teammate" subtitle="Start from a role or from scratch, then shape how they work." />
       <div className="max-w-3xl space-y-8 px-10 py-6">
         <div className="grid grid-cols-4 gap-2">
-          {[{ templateId: 'blank', name: 'Blank', role: 'From scratch', avatar: 'buddy:Blank', color: '#7d87a3' }, ...(templates.data ?? [])].map((t) => (
+          {[{ templateId: 'blank', name: 'Blank', role: 'From scratch', avatar: 'face:Blank', color: '#7d87a3' }, ...(templates.data ?? [])].map((t) => (
             <button
               key={t.templateId}
               onClick={() => pick(t.templateId)}

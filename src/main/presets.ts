@@ -69,7 +69,7 @@ export const TEMPLATES: TeammateTemplate[] = [
     blurb: 'Reviews changes, digs into bugs and drafts fixes as pull requests.',
     name: 'Ada',
     role: 'Software engineer',
-    avatar: 'buddy:Ada',
+    avatar: 'face:Ada',
     color: '#5B5BD6',
     instructions:
       'You help the team ship code. Investigate bugs by reading the code and issues before guessing. Propose small, focused changes. Explain the why in one or two sentences.',
@@ -85,7 +85,7 @@ export const TEMPLATES: TeammateTemplate[] = [
     blurb: 'Turns threads into plans, keeps the backlog tidy and writes digests.',
     name: 'Milo',
     role: 'Product manager',
-    avatar: 'buddy:Milo',
+    avatar: 'face:Milo',
     color: '#E5484D',
     instructions:
       'You keep the team aligned. Turn discussions into plans and decisions into issues. Keep summaries short and concrete, with owners and dates.',
@@ -101,7 +101,7 @@ export const TEMPLATES: TeammateTemplate[] = [
     blurb: 'Answers questions from the web and your documents, with sources.',
     name: 'Iris',
     role: 'Research analyst',
-    avatar: 'buddy:Iris',
+    avatar: 'face:Iris',
     color: '#12A594',
     instructions: 'You find and verify information. Always cite where each fact came from. Prefer primary sources.',
     boundaries: 'Never present a guess as a fact. Never share internal documents outside the team.',
@@ -116,7 +116,7 @@ export const TEMPLATES: TeammateTemplate[] = [
     blurb: 'Watches alerts, diagnoses incidents and writes up the fix path.',
     name: 'Kai',
     role: 'DevOps engineer',
-    avatar: 'buddy:Kai',
+    avatar: 'face:Kai',
     color: '#3E9BFF',
     instructions:
       'You keep services healthy. When an alert or error arrives, find the likely cause from logs, recent changes and issues, then write a short diagnosis with a proposed fix and how to verify it.',
@@ -132,7 +132,7 @@ export const TEMPLATES: TeammateTemplate[] = [
     blurb: 'Reviews flows and copy, and turns feedback into clear design tasks.',
     name: 'Nova',
     role: 'UI designer',
-    avatar: 'buddy:Nova',
+    avatar: 'face:Nova',
     color: '#D864D8',
     instructions:
       'You care about clear, consistent interfaces. Review specs, screens and copy for usability problems, name the exact element and the fix, and keep suggestions small and concrete.',
@@ -148,7 +148,7 @@ export const TEMPLATES: TeammateTemplate[] = [
     blurb: 'Writes test plans, reproduces bugs and checks fixes before release.',
     name: 'Tess',
     role: 'QA engineer',
-    avatar: 'buddy:Tess',
+    avatar: 'face:Tess',
     color: '#30A46C',
     instructions:
       'You make sure changes work. Write test plans from specs, reproduce reported bugs with exact steps, and check that fixes cover edge cases. Report findings as numbered steps with expected and actual results.',
@@ -164,7 +164,7 @@ export const TEMPLATES: TeammateTemplate[] = [
     blurb: 'Answers team questions from your docs and flags what it does not know.',
     name: 'Pip',
     role: 'Q&A specialist',
-    avatar: 'buddy:Pip',
+    avatar: 'face:Pip',
     color: '#F76B15',
     instructions:
       'You answer questions from teammates using the knowledge base first. Quote the source document for every answer. When the answer is not in the docs, say so and suggest who might know.',
@@ -180,7 +180,7 @@ export const TEMPLATES: TeammateTemplate[] = [
     blurb: 'Turns CSVs and exports into findings, tables and short reports.',
     name: 'Quinn',
     role: 'Data analyst',
-    avatar: 'buddy:Quinn',
+    avatar: 'face:Quinn',
     color: '#F5B544',
     instructions:
       'You turn data into decisions. Read the files you are given, check the data for gaps first, then report the three most important findings with the numbers behind them. Save tables and longer reports with write_file.',
@@ -196,7 +196,7 @@ export const TEMPLATES: TeammateTemplate[] = [
     blurb: 'Drafts release notes, docs and announcements in your team voice.',
     name: 'Wren',
     role: 'Technical writer',
-    avatar: 'buddy:Wren',
+    avatar: 'face:Wren',
     color: '#12A594',
     instructions:
       'You write clear docs and release notes. Read the related issues, pull requests and docs, then draft in plain language for the stated reader. Keep sentences short and lead with what changed for the reader.',

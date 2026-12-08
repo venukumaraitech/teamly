@@ -6,7 +6,7 @@ import { api, useData } from '../lib'
 import { ModelPicker } from './ModelPicker'
 import { Avatar, Field, Input, Textarea, Toggle, cx } from './ui'
 
-const QUICK = ['Ada', 'Milo', 'Iris', 'Kai', 'Nova', 'Tess', 'Pip', 'Quinn'].map((s) => `buddy:${s}`)
+const QUICK = ['Ada', 'Milo', 'Iris', 'Kai', 'Nova', 'Tess', 'Pip', 'Quinn'].map((s) => `face:${s}`)
 const COLORS = ['#5B5BD6', '#E5484D', '#12A594', '#F5B544', '#3E9BFF', '#D864D8', '#30A46C', '#F76B15']
 
 export function TeammateForm({ value, onChange }: { value: TeammateInput; onChange: (v: TeammateInput) => void }) {

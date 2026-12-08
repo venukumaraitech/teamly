@@ -104,10 +104,10 @@ export function Avatar({ avatar, color, size = 36, full }: { avatar: string; col
   const src = avatarSrc(avatar, !full)
   return (
     <span
-      className={cx('inline-flex shrink-0 items-center justify-center overflow-hidden', full && isBuddy(avatar) ? 'rounded-3xl' : 'rounded-full')}
+      className={cx('inline-flex shrink-0 items-center justify-center overflow-hidden', full && (isBuddy(avatar) || isFace(avatar)) ? 'rounded-3xl' : 'rounded-full')}
       style={{ width: size, height: full && isBuddy(avatar) ? size * 1.22 : size, background: `${color}26`, boxShadow: `inset 0 0 0 1px ${color}40`, fontSize: size * 0.5 }}
     >
-      {src ? <img src={src} alt="" draggable={false} className="h-full w-full object-cover" style={isFace(avatar) ? { transform: size < 120 ? 'translateY(12%) scale(1.3)' : 'translateY(4%) scale(1.05)' } : undefined} /> : avatar}
+      {src ? <img src={src} alt="" draggable={false} className="h-full w-full object-cover" /> : avatar}
     </span>
   )
 }
