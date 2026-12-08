@@ -68,7 +68,7 @@ export function SettingsPage() {
   return (
     <div>
       <PageHeader title="Settings" subtitle="Everything here is stored on this computer. Keys are encrypted with your system keychain." />
-      <div className="mx-auto max-w-3xl space-y-5 px-8 py-6">
+      <div className="max-w-3xl space-y-5 px-10 py-6">
         <ErrorNote>{err}</ErrorNote>
 
         <Section title="Workspace folder" hint="Teammates, chats, memory, knowledge and files live here.">

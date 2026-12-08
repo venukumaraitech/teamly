@@ -3,7 +3,8 @@ import { contextBridge, ipcRenderer } from 'electron'
 // Must match the handler names in src/main/ipc.ts.
 const METHODS = [
   'dashboard', 'settings', 'updateSettings', 'listModels', 'connectors', 'apiInfo',
-  'templates', 'tools', 'listTeammates', 'getTeammate', 'createTeammate', 'updateTeammate', 'deleteTeammate',
+  'templates', 'tools', 'listTeammates', 'getTeammate', 'createTeammate', 'updateTeammate', 'deleteTeammate', 'setPaused', 'setTeammateListening',
+  'listGroups', 'getGroup', 'saveGroup', 'deleteGroup', 'setGroupListening', 'listGroupConversations', 'sendGroupMessage', 'listGroupTasks',
   'listConversations', 'listMessages', 'sendMessage', 'deleteConversation',
   'listTasks', 'listApprovals', 'decideApproval', 'listActivity',
   'listSkills', 'saveSkill', 'deleteSkill',

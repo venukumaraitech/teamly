@@ -38,7 +38,7 @@ export class Scheduler {
       if (t.kind !== 'schedule' || !t.enabled || !t.schedule || !cron.validate(t.schedule)) continue
       const job = cron.schedule(t.schedule, () => {
         const fresh = this.store.getTrigger(t.id)
-        if (fresh?.enabled) void fireTrigger(this.store, this.agent, fresh).catch(() => undefined)
+        if (fresh?.enabled && this.store.getTeammate(fresh.teammateId)?.status !== 'paused') void fireTrigger(this.store, this.agent, fresh).catch(() => undefined)
       })
       this.jobs.set(t.id, job)
     }

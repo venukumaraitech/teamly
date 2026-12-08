@@ -115,6 +115,59 @@ describe('agent loop', () => {
   })
 })
 
+describe('groups', () => {
+  it('lets the leader hand work to a member and combine the result', async () => {
+    const { core, nim } = setup([
+      { toolCalls: [{ name: 'delegate_to_teammate', args: { teammate: 'Iris', task: 'Find the release date of v2' } }] },
+      { content: 'v2 ships on March 3.' },
+      { content: 'Iris found it: v2 ships on March 3.' }
+    ])
+    const lead = core.createTeammate(engineer())
+    const iris = core.createTeammate({ ...engineer(), name: 'Iris', role: 'Research analyst' })
+    const g = core.saveGroup({ name: 'Launch room', description: 'Ships v2', leaderId: lead.id, memberIds: [iris.id], slackChannel: null })
+    const conv = await core.sendGroupMessage(g.id, null, 'When does v2 ship?')
+    await waitFor(() => core.store.listTasks().filter((t) => t.status === 'done').length === 2)
+
+    const leaderReq = nim.requests[0] as { tools: { function: { name: string } }[]; messages: { content: string }[] }
+    expect(leaderReq.tools.map((t) => t.function.name)).toContain('delegate_to_teammate')
+    expect(leaderReq.messages[0].content).toContain('Iris: Research analyst')
+    const memberReq = nim.requests[1] as { tools: { function: { name: string } }[] }
+    expect(memberReq.tools.map((t) => t.function.name)).not.toContain('delegate_to_teammate')
+
+    const msgs = core.store.listMessages(conv)
+    expect(msgs.find((m) => m.role === 'tool')!.content).toContain('Iris replied:')
+    expect(msgs.at(-1)!.content).toBe('Iris found it: v2 ships on March 3.')
+    expect(core.store.listTasks({ groupId: g.id }).length).toBe(2)
+    expect(core.store.listGroupConversations(g.id).map((c) => c.id)).toEqual([conv])
+  })
+
+  it('removes a deleted teammate from groups', () => {
+    const { core } = setup()
+    const a = core.createTeammate(engineer())
+    const b = core.createTeammate({ ...engineer(), name: 'Bo' })
+    const g = core.saveGroup({ name: 'G', description: '', leaderId: a.id, memberIds: [b.id], slackChannel: 'C1' })
+    expect(core.store.findGroupByChannel('C1')!.memberIds).toEqual([a.id, b.id])
+    core.store.deleteTeammate(b.id)
+    expect(core.store.getGroup(g.id)!.memberIds).toEqual([a.id])
+    core.store.deleteTeammate(a.id)
+    expect(core.store.getGroup(g.id)).toBeNull()
+  })
+})
+
+describe('pausing', () => {
+  it('a paused teammate does not run and stays paused', async () => {
+    const { core, nim } = setup([{ content: 'hi' }])
+    const t = core.createTeammate(engineer())
+    core.setPaused(t.id, true)
+    await core.sendMessage(t.id, null, 'hello')
+    await waitFor(() => core.store.listTasks().some((x) => x.status === 'failed'))
+    expect(nim.requests.length).toBe(0)
+    expect(core.store.getTeammate(t.id)!.status).toBe('paused')
+    core.setPaused(t.id, false)
+    expect(core.store.getTeammate(t.id)!.status).toBe('idle')
+  })
+})
+
 describe('knowledge base', () => {
   it('indexes text locally and finds the right passage', async () => {
     const { core } = setup()

@@ -55,7 +55,7 @@ export function Onboarding({ settings, onDone }: { settings: Settings; onDone: (
   }
 
   return (
-    <div className="drag flex h-full items-center justify-center bg-[radial-gradient(ellipse_at_top,_#2a2350_0%,_#0b0d12_55%)] p-8">
+    <div className="drag flex h-full items-center justify-center bg-[radial-gradient(ellipse_at_top,_#efeaff_0%,_#ffffff_60%)] p-8">
       <div className="no-drag w-full max-w-xl">
         {step === 'welcome' ? (
           <div className="text-center">

@@ -21,8 +21,8 @@ export function ActivityPage() {
   return (
     <div>
       <PageHeader title="Activity" subtitle="Every action teammates take is recorded here, on this computer." />
-      <div className="mx-auto max-w-4xl px-8 py-6">
-        <div className="overflow-hidden rounded-xl border border-ink-700/70">
+      <div className="max-w-4xl px-10 py-6">
+        <div className="overflow-hidden rounded-xl border border-ink-700">
           <table className="w-full text-sm">
             <thead className="bg-ink-900 text-left text-[11px] uppercase tracking-wider text-ink-400">
               <tr>
@@ -31,7 +31,7 @@ export function ActivityPage() {
                 <th className="px-4 py-2 font-medium">What happened</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-ink-700/60">
+            <tbody className="divide-y divide-ink-700">
               {(log.data ?? []).map((a) => (
                 <tr key={a.id} className="hover:bg-ink-900/60">
                   <td className="whitespace-nowrap px-4 py-2.5 text-xs text-ink-400" title={new Date(a.createdAt).toLocaleString()}>

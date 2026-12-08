@@ -4,6 +4,8 @@ import OpenAI from 'openai'
 import type {
   ConnectorStatus,
   DashboardData,
+  Group,
+  GroupInput,
   MemoryItem,
   SettingsPatch,
   Skill,
@@ -193,6 +195,7 @@ export class TeamlyCore {
     const tasks = this.store.listTasks({ limit: 200 })
     return {
       teammates: this.store.listTeammates(),
+      groups: this.store.listGroups(),
       pendingApprovals: this.store.listApprovals('pending').length,
       runningTasks: tasks.filter((t) => t.status === 'running').length,
       tasksToday: tasks.filter((t) => new Date(t.createdAt) >= today).length,
@@ -221,6 +224,30 @@ export class TeamlyCore {
     if (!conv) throw new Error('Conversation not found')
     void this.agent.run({ teammateId, conversationId: conv.id, text, source: 'app' })
     return conv.id
+  }
+
+  saveGroup(input: GroupInput & { id?: string }): Group {
+    if (!input.name.trim()) throw new Error('Give the group a name.')
+    if (!this.store.getTeammate(input.leaderId)) throw new Error('Pick a leader for the group.')
+    const isNew = !input.id
+    const g = this.store.saveGroup({ ...input, memberIds: input.memberIds.filter((id) => !!this.store.getTeammate(id)) })
+    if (isNew) this.store.log('group.created', `Group "${g.name}" was created with ${g.memberIds.length} teammates`, g.leaderId, { groupId: g.id })
+    return g
+  }
+
+  async sendGroupMessage(groupId: string, conversationId: string | null, text: string): Promise<string> {
+    const g = this.store.getGroup(groupId)
+    if (!g) throw new Error('Group not found')
+    const conv = conversationId ? this.store.getConversation(conversationId) : this.store.createConversation(g.leaderId, text.slice(0, 60), 'app', null, g.id)
+    if (!conv) throw new Error('Conversation not found')
+    void this.agent.run({ teammateId: conv.teammateId, conversationId: conv.id, text, source: 'app' })
+    return conv.id
+  }
+
+  setPaused(teammateId: string, paused: boolean): void {
+    this.store.setPaused(teammateId, paused)
+    const t = this.store.getTeammate(teammateId)
+    this.store.log(paused ? 'teammate.paused' : 'teammate.resumed', `${t?.name ?? 'A teammate'} was ${paused ? 'paused' : 'resumed'}`, teammateId)
   }
 
   async listMemories(teammateId: string): Promise<MemoryItem[]> {

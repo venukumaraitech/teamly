@@ -6,6 +6,8 @@ import type {
   ChatMessage,
   Conversation,
   ConversationSource,
+  Group,
+  GroupInput,
   KnowledgeDoc,
   Skill,
   Task,
@@ -34,6 +36,18 @@ const toTeammate = (r: Row): Teammate => ({
   skillIds: parseJson(r.skill_ids as string, []),
   model: (r.model as string) ?? null,
   status: r.status as TeammateStatus,
+  listening: r.listening === undefined ? true : !!r.listening,
+  createdAt: r.created_at as string
+})
+
+const toGroup = (r: Row): Group => ({
+  id: r.id as string,
+  name: r.name as string,
+  description: r.description as string,
+  leaderId: r.leader_id as string,
+  memberIds: parseJson(r.member_ids as string, []),
+  slackChannel: (r.slack_channel as string) ?? null,
+  listening: !!r.listening,
   createdAt: r.created_at as string
 })
 
@@ -43,6 +57,7 @@ const toConversation = (r: Row): Conversation => ({
   title: r.title as string,
   source: r.source as ConversationSource,
   externalRef: (r.external_ref as string) ?? null,
+  groupId: (r.group_id as string) ?? null,
   createdAt: r.created_at as string,
   updatedAt: r.updated_at as string
 })
@@ -64,6 +79,7 @@ const toTask = (r: Row): Task => ({
   conversationId: r.conversation_id as string,
   title: r.title as string,
   source: r.source as ConversationSource,
+  groupId: (r.group_id as string) ?? null,
   status: r.status as TaskStatus,
   result: (r.result as string) ?? null,
   error: (r.error as string) ?? null,
@@ -192,14 +208,83 @@ export class Store {
     return t
   }
 
+  /** Updates the working status. A paused teammate stays paused until resumed with setPaused. */
   setTeammateStatus(id: string, status: TeammateStatus): void {
-    this.db.prepare(`UPDATE teammates SET status=? WHERE id=?`).run(status, id)
+    this.db.prepare(`UPDATE teammates SET status=? WHERE id=? AND status != 'paused'`).run(status, id)
+    const t = this.getTeammate(id)
+    if (t) this.emit({ type: 'teammate', teammate: t })
+  }
+
+  setPaused(id: string, paused: boolean): void {
+    this.db.prepare(`UPDATE teammates SET status=? WHERE id=?`).run(paused ? 'paused' : 'idle', id)
+    const t = this.getTeammate(id)
+    if (t) this.emit({ type: 'teammate', teammate: t })
+  }
+
+  setTeammateListening(id: string, listening: boolean): void {
+    this.db.prepare(`UPDATE teammates SET listening=? WHERE id=?`).run(listening ? 1 : 0, id)
     const t = this.getTeammate(id)
     if (t) this.emit({ type: 'teammate', teammate: t })
   }
 
   deleteTeammate(id: string): void {
-    this.db.prepare(`DELETE FROM teammates WHERE id=?`).run(id)
+    this.db.transaction(() => {
+      // Remove from groups; groups they led are removed too.
+      for (const g of this.listGroups()) {
+        if (g.leaderId === id) this.db.prepare(`DELETE FROM groups WHERE id=?`).run(g.id)
+        else if (g.memberIds.includes(id))
+          this.db.prepare(`UPDATE groups SET member_ids=? WHERE id=?`).run(JSON.stringify(g.memberIds.filter((m) => m !== id)), g.id)
+      }
+      this.db.prepare(`DELETE FROM teammates WHERE id=?`).run(id)
+    })()
+  }
+
+  // ---------- groups ----------
+  listGroups(): Group[] {
+    return (this.db.prepare(`SELECT * FROM groups ORDER BY created_at`).all() as Row[]).map(toGroup)
+  }
+
+  getGroup(id: string): Group | null {
+    const r = this.db.prepare(`SELECT * FROM groups WHERE id=?`).get(id) as Row | undefined
+    return r ? toGroup(r) : null
+  }
+
+  findGroupByChannel(channel: string): Group | null {
+    const r = this.db.prepare(`SELECT * FROM groups WHERE slack_channel=?`).get(channel) as Row | undefined
+    return r ? toGroup(r) : null
+  }
+
+  saveGroup(input: GroupInput & { id?: string }): Group {
+    const members = [...new Set([input.leaderId, ...input.memberIds])]
+    const id = input.id ?? newId()
+    if (input.id) {
+      this.db
+        .prepare(`UPDATE groups SET name=?, description=?, leader_id=?, member_ids=?, slack_channel=? WHERE id=?`)
+        .run(input.name, input.description, input.leaderId, JSON.stringify(members), input.slackChannel, id)
+    } else {
+      this.db
+        .prepare(`INSERT INTO groups (id, name, description, leader_id, member_ids, slack_channel, listening, created_at) VALUES (?, ?, ?, ?, ?, ?, 1, ?)`)
+        .run(id, input.name, input.description, input.leaderId, JSON.stringify(members), input.slackChannel, now())
+    }
+    const g = this.getGroup(id)!
+    this.emit({ type: 'group', group: g, id })
+    return g
+  }
+
+  setGroupListening(id: string, listening: boolean): void {
+    this.db.prepare(`UPDATE groups SET listening=? WHERE id=?`).run(listening ? 1 : 0, id)
+    this.emit({ type: 'group', group: this.getGroup(id), id })
+  }
+
+  deleteGroup(id: string): void {
+    this.db.prepare(`DELETE FROM groups WHERE id=?`).run(id)
+    this.emit({ type: 'group', group: null, id })
+  }
+
+  listGroupConversations(groupId: string): Conversation[] {
+    return (
+      this.db.prepare(`SELECT * FROM conversations WHERE group_id=? AND source != 'group' ORDER BY updated_at DESC`).all(groupId) as Row[]
+    ).map(toConversation)
   }
 
   // ---------- skills ----------
@@ -231,7 +316,9 @@ export class Store {
   // ---------- conversations & messages ----------
   listConversations(teammateId: string): Conversation[] {
     return (
-      this.db.prepare(`SELECT * FROM conversations WHERE teammate_id=? ORDER BY updated_at DESC`).all(teammateId) as Row[]
+      this.db
+        .prepare(`SELECT * FROM conversations WHERE teammate_id=? AND group_id IS NULL ORDER BY updated_at DESC`)
+        .all(teammateId) as Row[]
     ).map(toConversation)
   }
 
@@ -247,14 +334,20 @@ export class Store {
     return r ? toConversation(r) : null
   }
 
-  createConversation(teammateId: string, title: string, source: ConversationSource, externalRef: string | null = null): Conversation {
+  createConversation(
+    teammateId: string,
+    title: string,
+    source: ConversationSource,
+    externalRef: string | null = null,
+    groupId: string | null = null
+  ): Conversation {
     const id = newId()
     const t = now()
     this.db
       .prepare(
-        `INSERT INTO conversations (id, teammate_id, title, source, external_ref, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)`
+        `INSERT INTO conversations (id, teammate_id, title, source, external_ref, group_id, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
       )
-      .run(id, teammateId, title, source, externalRef, t, t)
+      .run(id, teammateId, title, source, externalRef, groupId, t, t)
     return this.getConversation(id)!
   }
 
@@ -287,11 +380,13 @@ export class Store {
   }
 
   // ---------- tasks ----------
-  listTasks(opts: { teammateId?: string; limit?: number } = {}): Task[] {
+  listTasks(opts: { teammateId?: string; groupId?: string; limit?: number } = {}): Task[] {
     const limit = opts.limit ?? 50
-    const rows = opts.teammateId
-      ? this.db.prepare(`SELECT * FROM tasks WHERE teammate_id=? ORDER BY created_at DESC LIMIT ?`).all(opts.teammateId, limit)
-      : this.db.prepare(`SELECT * FROM tasks ORDER BY created_at DESC LIMIT ?`).all(limit)
+    const rows = opts.groupId
+      ? this.db.prepare(`SELECT * FROM tasks WHERE group_id=? ORDER BY created_at DESC LIMIT ?`).all(opts.groupId, limit)
+      : opts.teammateId
+        ? this.db.prepare(`SELECT * FROM tasks WHERE teammate_id=? ORDER BY created_at DESC LIMIT ?`).all(opts.teammateId, limit)
+        : this.db.prepare(`SELECT * FROM tasks ORDER BY created_at DESC LIMIT ?`).all(limit)
     return (rows as Row[]).map(toTask)
   }
 
@@ -300,14 +395,14 @@ export class Store {
     return r ? toTask(r) : null
   }
 
-  createTask(teammateId: string, conversationId: string, title: string, source: ConversationSource): Task {
+  createTask(teammateId: string, conversationId: string, title: string, source: ConversationSource, groupId: string | null = null): Task {
     const id = newId()
     const t = now()
     this.db
       .prepare(
-        `INSERT INTO tasks (id, teammate_id, conversation_id, title, source, status, created_at, updated_at) VALUES (?, ?, ?, ?, ?, 'running', ?, ?)`
+        `INSERT INTO tasks (id, teammate_id, conversation_id, title, source, group_id, status, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, 'running', ?, ?)`
       )
-      .run(id, teammateId, conversationId, title, source, t, t)
+      .run(id, teammateId, conversationId, title, source, groupId, t, t)
     const task = this.getTask(id)!
     this.emit({ type: 'task', task })
     return task

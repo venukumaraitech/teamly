@@ -21,6 +21,17 @@ export function handlers(core: TeamlyCore) {
     createTeammate: (input: Parameters<TeamlyCore['createTeammate']>[0]) => core.createTeammate(input),
     updateTeammate: (id: string, input: Parameters<typeof s.updateTeammate>[1]) => s.updateTeammate(id, input),
     deleteTeammate: (id: string) => s.deleteTeammate(id),
+    setPaused: (id: string, paused: boolean) => core.setPaused(id, paused),
+    setTeammateListening: (id: string, listening: boolean) => s.setTeammateListening(id, listening),
+
+    listGroups: () => s.listGroups(),
+    getGroup: (id: string) => s.getGroup(id),
+    saveGroup: (g: Parameters<TeamlyCore['saveGroup']>[0]) => core.saveGroup(g),
+    deleteGroup: (id: string) => s.deleteGroup(id),
+    setGroupListening: (id: string, listening: boolean) => s.setGroupListening(id, listening),
+    listGroupConversations: (id: string) => s.listGroupConversations(id),
+    sendGroupMessage: (groupId: string, conversationId: string | null, text: string) => core.sendGroupMessage(groupId, conversationId, text),
+    listGroupTasks: (groupId: string) => s.listTasks({ groupId, limit: 100 }),
 
     listConversations: (teammateId: string) => s.listConversations(teammateId),
     listMessages: (conversationId: string) => s.listMessages(conversationId),

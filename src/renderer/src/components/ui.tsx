@@ -4,7 +4,7 @@ import { useEffect } from 'react'
 
 const cx = (...c: (string | false | null | undefined)[]): string => c.filter(Boolean).join(' ')
 
-type Variant = 'primary' | 'secondary' | 'ghost' | 'danger'
+type Variant = 'primary' | 'accent' | 'secondary' | 'ghost' | 'danger'
 export function Button({
   variant = 'secondary',
   size = 'md',
@@ -15,12 +15,13 @@ export function Button({
     <button
       {...props}
       className={cx(
-        'inline-flex items-center justify-center gap-1.5 rounded-lg font-medium transition-colors disabled:opacity-50 disabled:pointer-events-none focus-visible:outline-2 focus-visible:outline-brand-400',
+        'inline-flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg font-medium transition-colors disabled:opacity-50 disabled:pointer-events-none focus-visible:outline-2 focus-visible:outline-brand-400',
         size === 'sm' ? 'h-7 px-2.5 text-xs' : 'h-9 px-3.5 text-sm',
-        variant === 'primary' && 'bg-brand-500 text-white hover:bg-brand-400',
-        variant === 'secondary' && 'bg-ink-800 text-ink-100 hover:bg-ink-700 border border-ink-700',
+        variant === 'primary' && 'bg-ink-100 text-white hover:bg-black',
+        variant === 'accent' && 'bg-brand-500 text-white hover:bg-brand-400',
+        variant === 'secondary' && 'bg-white text-ink-100 hover:bg-ink-850 border border-ink-700 shadow-[0_1px_0_rgba(0,0,0,0.03)]',
         variant === 'ghost' && 'text-ink-300 hover:text-ink-100 hover:bg-ink-800',
-        variant === 'danger' && 'bg-rose-400/10 text-rose-400 hover:bg-rose-400/20 border border-rose-400/30',
+        variant === 'danger' && 'bg-white text-rose-400 hover:bg-rose-400/5 border border-rose-400/30',
         className
       )}
     />
@@ -29,7 +30,7 @@ export function Button({
 
 export function Card({ className, children, ...rest }: { className?: string; children: ReactNode } & React.HTMLAttributes<HTMLDivElement>) {
   return (
-    <div {...rest} className={cx('rounded-xl border border-ink-700/70 bg-ink-900', className)}>
+    <div {...rest} className={cx('rounded-xl border border-ink-700 bg-white', className)}>
       {children}
     </div>
   )
@@ -39,7 +40,7 @@ export function SectionTitle({ title, hint, action }: { title: string; hint?: st
   return (
     <div className="mb-3 flex items-end justify-between gap-4">
       <div>
-        <h2 className="text-sm font-semibold text-ink-100">{title}</h2>
+        <h2 className="text-[17px] font-semibold text-ink-100">{title}</h2>
         {hint && <p className="mt-0.5 text-xs text-ink-400">{hint}</p>}
       </div>
       {action}
@@ -83,10 +84,11 @@ export function Field({ label, hint, children }: { label: string; hint?: ReactNo
 
 const TONES = {
   neutral: 'bg-ink-800 text-ink-300 border-ink-700',
-  brand: 'bg-brand-500/15 text-brand-300 border-brand-500/30',
-  amber: 'bg-amber-400/10 text-amber-400 border-amber-400/30',
-  mint: 'bg-mint-400/10 text-mint-400 border-mint-400/30',
-  rose: 'bg-rose-400/10 text-rose-400 border-rose-400/30'
+  brand: 'bg-brand-50 text-brand-300 border-brand-500/20',
+  amber: 'bg-amber-400/8 text-amber-400 border-amber-400/25',
+  mint: 'bg-mint-400/8 text-mint-400 border-mint-400/25',
+  rose: 'bg-rose-400/8 text-rose-400 border-rose-400/25',
+  sky: 'bg-sky-50 text-sky-700 border-sky-200'
 }
 export function Badge({ tone = 'neutral', children, dot }: { tone?: keyof typeof TONES; children: ReactNode; dot?: boolean }) {
   return (
@@ -100,8 +102,8 @@ export function Badge({ tone = 'neutral', children, dot }: { tone?: keyof typeof
 export function Avatar({ emoji, color, size = 36 }: { emoji: string; color: string; size?: number }) {
   return (
     <span
-      className="inline-flex shrink-0 items-center justify-center rounded-xl"
-      style={{ width: size, height: size, background: `${color}26`, boxShadow: `inset 0 0 0 1px ${color}55`, fontSize: size * 0.5 }}
+      className="inline-flex shrink-0 items-center justify-center rounded-full"
+      style={{ width: size, height: size, background: `${color}1f`, boxShadow: `inset 0 0 0 1px ${color}40`, fontSize: size * 0.5 }}
     >
       {emoji}
     </span>
@@ -126,27 +128,27 @@ export function Toggle({ checked, onChange, label }: { checked: boolean; onChang
       aria-checked={checked}
       aria-label={label}
       onClick={() => onChange(!checked)}
-      className={cx('relative h-5 w-9 shrink-0 rounded-full transition-colors', checked ? 'bg-brand-500' : 'bg-ink-700')}
+      className={cx('relative h-5 w-9 shrink-0 rounded-full transition-colors', checked ? 'bg-mint-400' : 'bg-ink-600')}
     >
-      <span className={cx('absolute top-0.5 h-4 w-4 rounded-full bg-white transition-all', checked ? 'left-[18px]' : 'left-0.5')} />
+      <span className={cx('absolute top-0.5 h-4 w-4 rounded-full bg-white shadow transition-all', checked ? 'left-[18px]' : 'left-0.5')} />
     </button>
   )
 }
 
 export function Tabs<T extends string>({ value, onChange, tabs }: { value: T; onChange: (v: T) => void; tabs: { id: T; label: string; count?: number }[] }) {
   return (
-    <div className="flex gap-1 border-b border-ink-700/70">
+    <div className="flex gap-4 border-b border-ink-700">
       {tabs.map((t) => (
         <button
           key={t.id}
           onClick={() => onChange(t.id)}
           className={cx(
-            '-mb-px border-b-2 px-3 py-2 text-sm transition-colors',
-            value === t.id ? 'border-brand-500 text-ink-100' : 'border-transparent text-ink-400 hover:text-ink-100'
+            '-mb-px border-b-2 px-1 py-2.5 text-[15px] transition-colors',
+            value === t.id ? 'border-ink-100 font-medium text-ink-100' : 'border-transparent text-ink-400 hover:text-ink-100'
           )}
         >
           {t.label}
-          {t.count ? <span className="ml-1.5 rounded-full bg-amber-400/15 px-1.5 text-[11px] text-amber-400">{t.count}</span> : null}
+          {t.count ? <span className="ml-1.5 rounded-full bg-amber-400/10 px-1.5 text-[11px] text-amber-400">{t.count}</span> : null}
         </button>
       ))}
     </div>
@@ -164,12 +166,12 @@ export function Modal({ open, onClose, title, children, wide }: { open: boolean;
   }, [open, onClose])
   if (!open) return null
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-6" onMouseDown={onClose}>
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 p-6" onMouseDown={onClose}>
       <div
-        className={cx('max-h-full w-full overflow-y-auto rounded-2xl border border-ink-700 bg-ink-900 shadow-2xl', wide ? 'max-w-3xl' : 'max-w-lg')}
+        className={cx('max-h-full w-full overflow-y-auto rounded-2xl border border-ink-700 bg-white shadow-2xl', wide ? 'max-w-3xl' : 'max-w-lg')}
         onMouseDown={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between border-b border-ink-700/70 px-5 py-3.5">
+        <div className="flex items-center justify-between border-b border-ink-700 px-5 py-3.5">
           <h3 className="text-sm font-semibold">{title}</h3>
           <button onClick={onClose} className="text-ink-400 hover:text-ink-100" aria-label="Close">
             <X size={16} />
@@ -183,14 +185,14 @@ export function Modal({ open, onClose, title, children, wide }: { open: boolean;
 
 export function ErrorNote({ children }: { children: ReactNode }) {
   if (!children) return null
-  return <div className="rounded-lg border border-rose-400/30 bg-rose-400/10 px-3 py-2 text-xs text-rose-400">{children}</div>
+  return <div className="rounded-lg border border-rose-400/30 bg-rose-400/5 px-3 py-2 text-xs text-rose-400">{children}</div>
 }
 
 export function PageHeader({ title, subtitle, actions }: { title: ReactNode; subtitle?: ReactNode; actions?: ReactNode }) {
   return (
-    <div className="drag flex items-start justify-between gap-4 border-b border-ink-700/60 px-8 pb-5 pt-8">
+    <div className="drag flex items-start justify-between gap-4 px-10 pb-5 pt-9">
       <div className="no-drag">
-        <h1 className="text-xl font-semibold tracking-tight">{title}</h1>
+        <h1 className="text-[28px] font-semibold tracking-tight">{title}</h1>
         {subtitle && <p className="mt-1 text-sm text-ink-400">{subtitle}</p>}
       </div>
       {actions && <div className="no-drag flex items-center gap-2">{actions}</div>}

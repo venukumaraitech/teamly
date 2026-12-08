@@ -107,6 +107,23 @@ const MIGRATIONS: string[] = [
     idx INTEGER NOT NULL,
     text TEXT NOT NULL
   );
+  `,
+  `
+  ALTER TABLE teammates ADD COLUMN listening INTEGER NOT NULL DEFAULT 1;
+  ALTER TABLE conversations ADD COLUMN group_id TEXT;
+  ALTER TABLE tasks ADD COLUMN group_id TEXT;
+  CREATE TABLE groups (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    description TEXT NOT NULL DEFAULT '',
+    leader_id TEXT NOT NULL,
+    member_ids TEXT NOT NULL DEFAULT '[]',
+    slack_channel TEXT,
+    listening INTEGER NOT NULL DEFAULT 1,
+    created_at TEXT NOT NULL
+  );
+  CREATE INDEX conversations_group ON conversations(group_id);
+  CREATE INDEX tasks_group ON tasks(group_id);
   `
 ]
 

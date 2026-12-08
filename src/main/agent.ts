@@ -1,7 +1,8 @@
 import { EventEmitter } from 'node:events'
 import type OpenAI from 'openai'
 import type { ChatCompletionMessageParam, ChatCompletionTool } from 'openai/resources/chat/completions'
-import type { Approval, ChatMessage, Conversation, ConversationSource, Task, Teammate } from '@shared/types'
+import { z } from 'zod'
+import type { Approval, ChatMessage, Conversation, ConversationSource, Group, Task, Teammate } from '@shared/types'
 import type { MemoryBackend } from './memory'
 import type { Store } from './store'
 import { TOOL_MAP, type ToolContext } from './tools'
@@ -9,6 +10,28 @@ import { parseJson, truncate } from './util'
 
 export const MAX_STEPS = 25
 const HISTORY_LIMIT = 60
+const MAX_DELEGATION_DEPTH = 2
+
+/** Only a group's leader gets this tool. It hands a sub-task to a member and waits for the result. */
+export const DELEGATE_TOOL = 'delegate_to_teammate'
+const delegateSchema = z.object({ teammate: z.string().min(1), task: z.string().min(1) })
+const delegateTool: ChatCompletionTool = {
+  type: 'function',
+  function: {
+    name: DELEGATE_TOOL,
+    description:
+      'Hand a self-contained piece of work to another teammate in your group and wait for their result. Give them everything they need in the task text; they cannot see this conversation.',
+    parameters: {
+      type: 'object',
+      properties: {
+        teammate: { type: 'string', description: 'Name of the group member.' },
+        task: { type: 'string', description: 'What they should do and what to hand back.' }
+      },
+      required: ['teammate', 'task'],
+      additionalProperties: false
+    }
+  }
+}
 
 export interface AgentDeps {
   store: Store
@@ -25,6 +48,8 @@ export interface RunInput {
   source: ConversationSource
   /** Shown on the dashboard. Defaults to the first line of text. */
   title?: string
+  /** How deep in a chain of hand-offs this run is (0 = asked by a person or trigger). */
+  depth?: number
 }
 
 interface StoredToolCall {
@@ -56,8 +81,9 @@ export class Agent extends EventEmitter {
     return next
   }
 
-  private systemPrompt(t: Teammate, memories: string[]): string {
+  private systemPrompt(t: Teammate, memories: string[], group: Group | null, canDelegate: boolean): string {
     const { store } = this.deps
+    const members = group ? group.memberIds.map((id) => store.getTeammate(id)).filter((m): m is Teammate => !!m && m.id !== t.id) : []
     const skills = store.getSkills(t.skillIds)
     const tools = t.tools.filter((n) => TOOL_MAP.has(n))
     const approval = t.approvalTools.filter((n) => tools.includes(n))
@@ -72,6 +98,10 @@ export class Agent extends EventEmitter {
           ? `\nThese actions need a human's approval before they run: ${approval.join(', ')}. When you call one, it is queued for approval and you get a note saying so. Do not call it again; carry on with the rest of the work and tell the person it is waiting for their approval.`
           : ''),
       `Your working folder holds your files; file paths are relative to it. Use write_file for longer deliverables such as reports.`,
+      group &&
+        (canDelegate
+          ? `## Your group: ${group.name}\nYou lead this group. ${group.description}\nMembers you can hand work to with ${DELEGATE_TOOL}:\n${members.map((m) => `- ${m.name}: ${m.role}${m.status === 'paused' ? ' (paused)' : ''}`).join('\n') || '- (no other members yet)'}\nSplit work where a member's role fits better, run independent hand-offs, then combine their results into one answer. Do small things yourself.`
+          : `## Your group: ${group.name}\nYou are working on a part of a larger task for the group's leader. Do your part and report back clearly.`),
       memories.length > 0 && `## What you remember\n${memories.map((m) => `- ${m}`).join('\n')}`,
       `## Style\nBe direct and concise. Lead with the result. If something failed, say so plainly and say what you need.`
     ]
@@ -106,9 +136,18 @@ export class Agent extends EventEmitter {
     if (!teammate) throw new Error('Teammate not found')
     const conversation = store.getConversation(input.conversationId)
     if (!conversation) throw new Error('Conversation not found')
+    const group = conversation.groupId ? store.getGroup(conversation.groupId) : null
+    const depth = input.depth ?? 0
+    const canDelegate = !!group && group.leaderId === teammate.id && depth < MAX_DELEGATION_DEPTH
 
     store.addMessage({ conversationId: conversation.id, role: 'user', content: input.text })
-    const task = store.createTask(teammate.id, conversation.id, truncate(input.title ?? input.text.split('\n')[0], 120), input.source)
+    const task = store.createTask(teammate.id, conversation.id, truncate(input.title ?? input.text.split('\n')[0], 120), input.source, group?.id ?? null)
+    if (teammate.status === 'paused') {
+      const msg = `${teammate.name} is paused. Resume them to hand over work.`
+      store.addMessage({ conversationId: conversation.id, role: 'assistant', content: msg })
+      this.emit('reply', conversation, msg)
+      return store.updateTask(task.id, { status: 'failed', error: msg })
+    }
     store.setTeammateStatus(teammate.id, 'working')
     store.log('task.started', `${teammate.name} started: ${task.title}`, teammate.id, { taskId: task.id, source: input.source })
 
@@ -120,6 +159,7 @@ export class Agent extends EventEmitter {
       if (memory) {
         try {
           memories = (await memory.search(teammate.id, input.text, 6)).map((m) => m.memory).filter(Boolean)
+          if (group) memories.push(...(await memory.search(group.id, input.text, 4)).map((m) => m.memory).filter(Boolean))
         } catch (err) {
           store.log('memory.error', `Memory search failed: ${(err as Error).message}`, teammate.id)
         }
@@ -129,13 +169,14 @@ export class Agent extends EventEmitter {
         const d = TOOL_MAP.get(n)!
         return { type: 'function', function: { name: d.name, description: d.description, parameters: d.parameters } }
       })
+      if (canDelegate) tools.push(delegateTool)
       const ctx = this.deps.toolContext(teammate)
       let finalText = ''
 
       for (let step = 0; step < MAX_STEPS; step++) {
         const history = store.listMessages(conversation.id).slice(-HISTORY_LIMIT)
         const messages: ChatCompletionMessageParam[] = [
-          { role: 'system', content: this.systemPrompt(teammate, memories) },
+          { role: 'system', content: this.systemPrompt(teammate, memories, group, canDelegate) },
           ...this.toParams(history)
         ]
         const stream = client.chat.completions.stream({
@@ -162,8 +203,17 @@ export class Agent extends EventEmitter {
         const stored: StoredToolCall[] = calls.map((c) => ({ id: c.id, name: c.function.name, arguments: c.function.arguments || '{}' }))
         store.addMessage({ conversationId: conversation.id, role: 'assistant', content, toolCalls: JSON.stringify(stored) })
 
-        for (const call of stored) {
-          const result = await this.handleToolCall(teammate, conversation, task, ctx, call, choice.finish_reason === 'length')
+        // Hand-offs to different teammates run in parallel; everything else runs in order.
+        const results = await Promise.all(
+          stored.map((call) =>
+            call.name === DELEGATE_TOOL && canDelegate
+              ? this.delegate(group!, teammate, call, depth)
+              : null
+          )
+        )
+        for (let n = 0; n < stored.length; n++) {
+          const call = stored[n]
+          const result = results[n] ?? (await this.handleToolCall(teammate, conversation, task, ctx, call, choice.finish_reason === 'length'))
           if (result.queued) approvalsQueued++
           store.addMessage({ conversationId: conversation.id, role: 'tool', content: result.text, toolName: call.name, toolCallId: call.id })
         }
@@ -178,7 +228,7 @@ export class Agent extends EventEmitter {
       store.setTeammateStatus(teammate.id, approvalsQueued ? 'waiting' : 'idle')
       store.log('task.finished', `${teammate.name} finished: ${task.title}`, teammate.id, { taskId: task.id })
       this.emit('reply', conversation, finalText)
-      if (memory) void this.learn(memory, teammate, input.text, finalText)
+      if (memory) void this.learn(memory, group && depth === 0 ? group.id : teammate.id, teammate, input.text, finalText)
       return done
     } catch (err) {
       const message = (err as Error).message || String(err)
@@ -189,6 +239,33 @@ export class Agent extends EventEmitter {
       this.emit('reply', conversation, `Something went wrong: ${message}`)
       return failed
     }
+  }
+
+  /** Runs a member's part of a group task in its own conversation and returns their answer to the leader. */
+  private async delegate(group: Group, leader: Teammate, call: StoredToolCall, depth: number): Promise<{ text: string; queued: boolean }> {
+    const { store } = this.deps
+    let parsed: z.infer<typeof delegateSchema>
+    try {
+      parsed = delegateSchema.parse(JSON.parse(call.arguments || '{}'))
+    } catch {
+      return { text: 'Error: give a teammate name and a task.', queued: false }
+    }
+    const member = group.memberIds
+      .map((id) => store.getTeammate(id))
+      .find((m) => m && m.id !== leader.id && m.name.toLowerCase() === parsed.teammate.trim().toLowerCase())
+    if (!member) return { text: `Error: "${parsed.teammate}" is not a member of ${group.name}.`, queued: false }
+    const conv = store.createConversation(member.id, `From ${leader.name}: ${truncate(parsed.task, 50)}`, 'group', null, group.id)
+    store.log('group.handoff', `${leader.name} handed work to ${member.name}: ${truncate(parsed.task, 80)}`, leader.id, { groupId: group.id })
+    const result = await this.run({
+      teammateId: member.id,
+      conversationId: conv.id,
+      text: `${leader.name} (leader of ${group.name}) asks:\n${parsed.task}`,
+      source: 'group',
+      depth: depth + 1
+    })
+    if (result.status === 'failed') return { text: `${member.name} could not finish: ${result.error}`, queued: false }
+    const note = result.status === 'waiting_approval' ? ' (Some of their actions are waiting for human approval.)' : ''
+    return { text: `${member.name} replied:${note}\n${result.result ?? ''}`, queued: false }
   }
 
   /** Validates and runs one tool call, or queues it for approval. */
@@ -277,11 +354,11 @@ export class Agent extends EventEmitter {
   }
 
   /** After each task, hand the exchange to Mem0 so the teammate keeps what matters. */
-  private async learn(memory: MemoryBackend, teammate: Teammate, userText: string, reply: string): Promise<void> {
+  private async learn(memory: MemoryBackend, scopeId: string, teammate: Teammate, userText: string, reply: string): Promise<void> {
     if (userText.startsWith('[Approval update]')) return
     try {
       const items = await memory.add(
-        teammate.id,
+        scopeId,
         [
           { role: 'user', content: userText },
           { role: 'assistant', content: reply }

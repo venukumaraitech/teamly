@@ -78,7 +78,7 @@ export function TeammateForm({ value, onChange }: { value: TeammateInput; onChan
         </p>
         <div className="grid grid-cols-2 gap-3">
           {[...groups.entries()].map(([group, list]) => (
-            <div key={group} className="rounded-xl border border-ink-700/70 bg-ink-950/40 p-3">
+            <div key={group} className="rounded-xl border border-ink-700 bg-ink-850 p-3">
               <p className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-ink-400">{group}</p>
               <div className="space-y-2">
                 {list.map((t) => {

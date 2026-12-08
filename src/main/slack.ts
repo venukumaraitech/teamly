@@ -91,16 +91,21 @@ export class SlackService {
   }
 
   private async handle(app: BoltApp, channel: string, threadTs: string, rawText: string, user: string): Promise<void> {
-    const { teammate, text } = routeSlackText(rawText, this.store.listTeammates())
+    // A channel bound to a group goes to the group's leader; otherwise route by teammate name.
+    const group = this.store.findGroupByChannel(channel)
+    if (group && !group.listening) return
+    const listening = this.store.listTeammates().filter((t) => t.listening && t.status !== 'paused')
+    const routed = group ? { teammate: this.store.getTeammate(group.leaderId), text: rawText.replace(/<@[A-Z0-9]+>/g, '').trim() } : routeSlackText(rawText, listening)
+    const { teammate, text } = routed
     if (!teammate) {
-      await app.client.chat.postMessage({ channel, thread_ts: threadTs, text: 'No teammates yet. Create one in the Teamly app first.' })
+      await app.client.chat.postMessage({ channel, thread_ts: threadTs, text: 'No teammates are listening right now. Check the Teamly app.' })
       return
     }
     const ref = `${channel}:${threadTs}`
     let conv = this.store.findConversationByRef(teammate.id, ref)
     let prompt = `<${user}> on Slack: ${text}`
     if (!conv) {
-      conv = this.store.createConversation(teammate.id, `Slack: ${text.slice(0, 60)}`, 'slack', ref)
+      conv = this.store.createConversation(teammate.id, `Slack: ${text.slice(0, 60)}`, 'slack', ref, group?.id ?? null)
       const ctx = await this.threadContext(app, channel, threadTs)
       if (ctx) prompt = `Earlier messages in this Slack thread:\n${ctx}\n\n${prompt}`
     }

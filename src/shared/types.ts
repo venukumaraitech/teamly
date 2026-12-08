@@ -17,10 +17,28 @@ export interface Teammate {
   skillIds: string[]
   model: string | null // null = workspace default
   status: TeammateStatus
+  /** When false, the teammate ignores Slack mentions (the @mention switch). */
+  listening: boolean
   createdAt: string
 }
 
-export type TeammateInput = Omit<Teammate, 'id' | 'status' | 'createdAt'>
+export type TeammateInput = Omit<Teammate, 'id' | 'status' | 'createdAt' | 'listening'>
+
+/** Several teammates working together. The leader takes requests and hands parts to members. */
+export interface Group {
+  id: string
+  name: string
+  description: string
+  leaderId: string
+  memberIds: string[]
+  /** Slack channel ID bound to this group; mentions there go to the group. */
+  slackChannel: string | null
+  /** The @mention switch: when false, the group ignores Slack. */
+  listening: boolean
+  createdAt: string
+}
+
+export type GroupInput = Omit<Group, 'id' | 'createdAt' | 'listening'>
 
 export interface Skill {
   id: string
@@ -45,7 +63,7 @@ export interface ChatMessage {
   createdAt: string
 }
 
-export type ConversationSource = 'app' | 'slack' | 'trigger' | 'api'
+export type ConversationSource = 'app' | 'slack' | 'trigger' | 'api' | 'group'
 
 export interface Conversation {
   id: string
@@ -53,6 +71,7 @@ export interface Conversation {
   title: string
   source: ConversationSource
   externalRef: string | null // e.g. slack channel:thread_ts
+  groupId: string | null
   createdAt: string
   updatedAt: string
 }
@@ -65,6 +84,7 @@ export interface Task {
   conversationId: string
   title: string
   source: ConversationSource
+  groupId: string | null
   status: TaskStatus
   result: string | null
   error: string | null
@@ -174,6 +194,7 @@ export interface ToolInfo {
 
 export interface DashboardData {
   teammates: Teammate[]
+  groups: Group[]
   pendingApprovals: number
   runningTasks: number
   tasksToday: number
@@ -197,5 +218,6 @@ export type TeamlyEvent =
   | { type: 'task'; task: Task }
   | { type: 'approval'; approval: Approval }
   | { type: 'teammate'; teammate: Teammate }
+  | { type: 'group'; group: Group | null; id: string }
   | { type: 'activity'; entry: ActivityEntry }
   | { type: 'connectors'; status: ConnectorStatus }

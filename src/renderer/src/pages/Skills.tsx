@@ -24,7 +24,7 @@ export function SkillsPage() {
           </Button>
         }
       />
-      <div className="mx-auto grid max-w-5xl grid-cols-2 gap-4 px-8 py-6">
+      <div className="grid max-w-5xl grid-cols-2 gap-4 px-10 py-6">
         {(skills.data ?? []).map((s) => (
           <Card key={s.id} className="flex flex-col p-4">
             <div className="flex items-start gap-3">

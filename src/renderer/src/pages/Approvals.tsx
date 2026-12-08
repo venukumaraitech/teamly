@@ -13,7 +13,7 @@ export function ApprovalsPage() {
   return (
     <div>
       <PageHeader title="Approvals" subtitle="Teammates stop and ask here before risky actions such as posting, opening pull requests or filing issues." />
-      <div className="mx-auto max-w-3xl px-8 py-6">
+      <div className="max-w-3xl px-10 py-6">
         <Tabs value={tab} onChange={setTab} tabs={[{ id: 'pending', label: 'Waiting' }, { id: 'history', label: 'History' }]} />
         <div className="mt-5 space-y-3">
           {items.map((a) => (

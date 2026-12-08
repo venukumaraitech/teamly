@@ -46,7 +46,7 @@ export function NewTeammatePage() {
   return (
     <div>
       <PageHeader title="New teammate" subtitle="Start from a role or from scratch, then shape how they work." />
-      <div className="mx-auto max-w-3xl space-y-8 px-8 py-6">
+      <div className="max-w-3xl space-y-8 px-10 py-6">
         <div className="grid grid-cols-4 gap-2">
           {[{ templateId: 'blank', name: 'Blank', role: 'From scratch', avatar: '✨', color: '#7d87a3' }, ...(templates.data ?? [])].map((t) => (
             <button
@@ -61,7 +61,7 @@ export function NewTeammatePage() {
         </div>
         <TeammateForm value={form} onChange={setForm} />
         <ErrorNote>{err}</ErrorNote>
-        <div className="flex justify-end gap-2 border-t border-ink-700/60 pt-5">
+        <div className="flex justify-end gap-2 border-t border-ink-700 pt-5">
           <Button variant="ghost" onClick={() => nav(-1)}>
             Cancel
           </Button>

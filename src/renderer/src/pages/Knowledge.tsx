@@ -43,7 +43,7 @@ export function KnowledgePage() {
           </>
         }
       />
-      <div className="mx-auto max-w-4xl space-y-8 px-8 py-6">
+      <div className="max-w-4xl space-y-8 px-10 py-6">
         {!ready && (
           <div className="rounded-xl border border-amber-400/30 bg-amber-400/10 px-4 py-3 text-sm text-amber-400">
             {connectors.data?.embedder === 'loading' ? 'Loading the local embedding model…' : connectors.data?.embedder === 'missing' ? 'The local embedding model is missing from this build. Run "npm run fetch-model" and restart.' : `Embedding model error: ${connectors.data?.embedderError ?? ''}`}
@@ -74,7 +74,7 @@ export function KnowledgePage() {
         </section>
         <section>
           <SectionTitle title={`Documents (${docs.data?.length ?? 0})`} />
-          <Card className="divide-y divide-ink-700/60">
+          <Card className="divide-y divide-ink-700">
             {(docs.data ?? []).map((d) => (
               <div key={d.id} className="group flex items-center gap-3 px-4 py-3">
                 <BookOpen size={15} className="text-ink-400" />

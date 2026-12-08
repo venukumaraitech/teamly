@@ -22,7 +22,7 @@ export function ApprovalCard({ approval, teammate }: { approval: Approval; teamm
   } catch {}
 
   return (
-    <div className="rounded-xl border border-ink-700/70 bg-ink-900 p-4">
+    <div className="rounded-xl border border-ink-700 bg-ink-900 p-4">
       <div className="flex items-start gap-3">
         {teammate && <Avatar emoji={teammate.avatar} color={teammate.color} size={32} />}
         <div className="min-w-0 flex-1">
