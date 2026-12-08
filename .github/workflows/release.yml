@@ -1,0 +1,38 @@
+name: Release
+
+# Builds installers for macOS, Windows and Linux and attaches them to a published GitHub release.
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.release.tag_name }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run dist
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: false
+      - name: Upload installers to the release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          shopt -s nullglob
+          files=(dist/*.dmg dist/*.exe dist/*.AppImage dist/*.deb)
+          if [ ${#files[@]} -eq 0 ]; then echo "No installers found"; exit 1; fi
+          gh release upload "${{ github.event.release.tag_name }}" "${files[@]}" --clobber
