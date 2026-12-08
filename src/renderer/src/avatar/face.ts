@@ -1,5 +1,6 @@
 import { createAvatar } from '@dicebear/core'
 import * as avataaars from '@dicebear/avataaars'
+import { BUDDY_KEYS, type BuddyConfig, buddySvg } from './buddy'
 
 /**
  * Teammate avatars are stored as one string:
@@ -108,7 +109,39 @@ export function faceUri(c: FaceConfig): string {
   return uri
 }
 
-export const avatarSrc = (v: string): string | null => (isPhoto(v) ? v : isFace(v) ? faceUri(parseFace(v)) : null)
+export const isBuddy = (v: string): boolean => v.startsWith('buddy:')
+
+export function parseBuddy(v: string): BuddyConfig {
+  const body = v.slice(6)
+  if (!body.includes('=')) return { seed: body || 'teamly' }
+  const p = new URLSearchParams(body)
+  const out: BuddyConfig = { seed: p.get('seed') ?? 'teamly' }
+  for (const k of BUDDY_KEYS) {
+    const val = p.get(k)
+    if (val && k !== 'seed') out[k] = val
+  }
+  return out
+}
+
+export function serializeBuddy(c: BuddyConfig): string {
+  const p = new URLSearchParams()
+  for (const k of BUDDY_KEYS) if (c[k]) p.set(k, c[k] as string)
+  return `buddy:${p.toString()}`
+}
+
+export function buddyUri(c: BuddyConfig, crop: boolean): string {
+  const key = `${crop ? 'c' : 'f'}${serializeBuddy(c)}`
+  const hit = cache.get(key)
+  if (hit) return hit
+  const uri = `data:image/svg+xml;utf8,${encodeURIComponent(buddySvg(c, crop))}`
+  if (cache.size > 2000) cache.clear()
+  cache.set(key, uri)
+  return uri
+}
+
+/** Image source for an avatar value. `crop` shows only the head for a Buddy (small circles). */
+export const avatarSrc = (v: string, crop = true): string | null =>
+  isPhoto(v) ? v : isFace(v) ? faceUri(parseFace(v)) : isBuddy(v) ? buddyUri(parseBuddy(v), crop) : null
 
 /** Turns an option id like "shortCurly" or "winterHat02" into "Short curly" / "Winter hat 2". */
 export const labelFor = (id: string): string => {

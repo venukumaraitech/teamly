@@ -135,9 +135,9 @@ const toSkill = (r: Row): Skill => ({
 const PHOTO = /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/
 const MAX_PHOTO = 400_000
 
-/** Avatars are a generated face ("face:...") or a small uploaded photo. Emoji from older versions are still accepted. */
+/** Avatars are a drawn character ("buddy:..." or "face:...") or a small uploaded photo. Emoji from older versions are still accepted. */
 export function checkAvatar(avatar: string): void {
-  if (avatar.startsWith('face:')) {
+  if (avatar.startsWith('face:') || avatar.startsWith('buddy:')) {
     if (avatar.length > 1000) throw new Error('Avatar is too long')
     return
   }

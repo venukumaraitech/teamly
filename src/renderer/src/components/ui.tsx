@@ -1,4 +1,4 @@
-import { avatarSrc, isFace } from '../avatar/face'
+import { avatarSrc, isBuddy, isFace } from '../avatar/face'
 import { X } from 'lucide-react'
 import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode, TextareaHTMLAttributes } from 'react'
 import { useEffect } from 'react'
@@ -100,12 +100,12 @@ export function Badge({ tone = 'neutral', children, dot }: { tone?: keyof typeof
   )
 }
 
-export function Avatar({ avatar, color, size = 36 }: { avatar: string; color: string; size?: number }) {
-  const src = avatarSrc(avatar)
+export function Avatar({ avatar, color, size = 36, full }: { avatar: string; color: string; size?: number; full?: boolean }) {
+  const src = avatarSrc(avatar, !full)
   return (
     <span
-      className="inline-flex shrink-0 items-center justify-center overflow-hidden rounded-full"
-      style={{ width: size, height: size, background: `${color}26`, boxShadow: `inset 0 0 0 1px ${color}40`, fontSize: size * 0.5 }}
+      className={cx('inline-flex shrink-0 items-center justify-center overflow-hidden', full && isBuddy(avatar) ? 'rounded-3xl' : 'rounded-full')}
+      style={{ width: size, height: full && isBuddy(avatar) ? size * 1.22 : size, background: `${color}26`, boxShadow: `inset 0 0 0 1px ${color}40`, fontSize: size * 0.5 }}
     >
       {src ? <img src={src} alt="" draggable={false} className="h-full w-full object-cover" style={isFace(avatar) ? { transform: size < 120 ? 'translateY(12%) scale(1.3)' : 'translateY(4%) scale(1.05)' } : undefined} /> : avatar}
     </span>

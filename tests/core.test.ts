@@ -293,6 +293,7 @@ describe('avatars', () => {
   it('accepts faces and small photos, rejects anything else', async () => {
     const { checkAvatar } = await import('../src/main/store')
     expect(() => checkAvatar('face:Ada')).not.toThrow()
+    expect(() => checkAvatar('buddy:seed=x&hat=cap&outfitColor=6d4cff')).not.toThrow()
     expect(() => checkAvatar('face:seed=x&top=bob&hairColor=2c1b18')).not.toThrow()
     expect(() => checkAvatar('data:image/jpeg;base64,AAAA')).not.toThrow()
     expect(() => checkAvatar('data:text/html;base64,AAAA')).toThrow()

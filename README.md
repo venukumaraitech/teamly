@@ -68,4 +68,4 @@ npm test             # runs under Electron's Node if native modules were built f
 4. Paste both tokens in Teamly → Settings → Slack.
 
 ## Credits
-Teammate faces use the [Avataaars](https://avataaars.com/) design by Pablo Stanley (free for personal and commercial use), rendered with [DiceBear](https://www.dicebear.com/) (MIT).
+The Teamly Buddy character is original to Teamly. The "Person" style uses the [Avataaars](https://avataaars.com/) design by Pablo Stanley (free for personal and commercial use), rendered with [DiceBear](https://www.dicebear.com/) (MIT).
