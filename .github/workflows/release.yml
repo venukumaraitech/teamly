@@ -1,6 +1,7 @@
 name: Release
 
-# Builds installers for macOS, Windows and Linux and attaches them to a published GitHub release.
+# Builds the Windows installer and attaches it to a published GitHub release.
+# Add macos-latest and ubuntu-latest to the matrix to ship those too.
 on:
   release:
     types: [published]
@@ -13,7 +14,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-latest, windows-latest, ubuntu-latest]
+        os: [windows-latest]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
