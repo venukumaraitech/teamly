@@ -13,11 +13,30 @@ asarUnpack:
 extraResources:
   - from: resources/models
     to: models
+  - from: build/tray.png
+    to: tray.png
+  - from: resources/default-skills
+    to: default-skills
 mac:
   category: public.app-category.productivity
   target: [dmg, zip]
+  # Signing uses CSC_LINK/CSC_KEY_PASSWORD (Developer ID certificate); notarization runs when
+  # APPLE_ID, APPLE_APP_SPECIFIC_PASSWORD and APPLE_TEAM_ID are set. See docs/SIGNING.md.
+  hardenedRuntime: true
+  entitlements: build/entitlements.mac.plist
+  entitlementsInherit: build/entitlements.mac.plist
 win:
+  # Signed with Azure Artifact Signing or a certificate when the release workflow has the keys.
   target: [nsis]
+# Microsoft Store package. Identity values come from Partner Center and are passed by the release workflow.
+appx:
+  applicationId: Teamly
+  displayName: Teamly
+  identityName: Teamly.Teamly
+  publisher: CN=Teamly
+  publisherDisplayName: Teamly
+  backgroundColor: "#ffffff"
+  languages: [en-US]
 linux:
   target: [AppImage, deb]
   category: Office

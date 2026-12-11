@@ -38,7 +38,7 @@ export function TalentPage() {
       <div className="px-10 pb-10">
         <div className="mb-6 flex gap-2">
           {cats.map((c) => (
-            <button key={c} onClick={() => setCat(c)} className={cx('rounded-full border px-3.5 py-1.5 text-[14px]', cat === c ? 'border-ink-100 bg-ink-100 text-white' : 'border-ink-700 text-ink-300 hover:border-ink-600')}>
+            <button key={c} onClick={() => setCat(c)} className={cx('rounded-full border px-3.5 py-1.5 text-[14px]', cat === c ? 'border-brand-500 bg-brand-500 text-white' : 'border-ink-700 text-ink-300 hover:border-ink-600')}>
               {c}
             </button>
           ))}

@@ -16,13 +16,111 @@ export interface Teammate {
   approvalTools: string[]
   skillIds: string[]
   model: string | null // null = workspace default
+  /** How this teammate's model is called. Empty fields use the defaults. */
+  modelOptions: ModelOptions
   status: TeammateStatus
   /** When false, the teammate ignores Slack mentions (the @mention switch). */
   listening: boolean
+  /** Project folder the teammate works in (files and commands). Null = their own folder in the workspace. */
+  workDir: string | null
+  /** Pause risky shell commands (rm, sudo, curl | sh, ...) for approval. */
+  riskCheck: boolean
+  /** 'avatar' is the person's own AI double: it learns from their materials and speaks in their style. */
+  kind: 'teammate' | 'avatar'
+  /** Set for the personal avatar only. */
+  avatarSetup: AvatarSetup | null
   createdAt: string
 }
 
-export type TeammateInput = Omit<Teammate, 'id' | 'status' | 'createdAt' | 'listening'>
+export interface ModelOptions {
+  /** 0 = focused and repeatable, 1+ = more varied. Null = the model's default. */
+  temperature: number | null
+  /** Longest reply in tokens. Null = 8192. */
+  maxTokens: number | null
+  /** Give up on the model after this many seconds without any output. Null = 90. */
+  timeoutSec: number | null
+}
+
+export const DEFAULT_MODEL_OPTIONS: ModelOptions = { temperature: null, maxTokens: null, timeoutSec: null }
+
+export interface AvatarSetup {
+  /** True once the person finished the three-step setup. */
+  done: boolean
+  /** private: only the avatar uses what it learned. team: other teammates may ask it about the person. */
+  visibility: 'private' | 'team'
+  /** File names (or "Pasted text") the avatar learned from. */
+  materials: string[]
+  /** What the avatar learned: work context, people, preferences and writing style. */
+  profile: string
+  learnedAt: string | null
+}
+
+/** One step of a TeamFlow: a teammate does one job. Steps that share a stage run at the same time. */
+export interface FlowStep {
+  id: string
+  title: string
+  teammateId: string
+  instruction: string
+  stage: number
+}
+
+/** A TeamFlow: several teammates arranged into a repeatable process. */
+export interface Flow {
+  id: string
+  name: string
+  description: string
+  steps: FlowStep[]
+  createdAt: string
+  updatedAt: string
+}
+
+export type FlowRunStatus = 'running' | 'done' | 'failed' | 'cancelled'
+
+export interface FlowRunStep {
+  stepId: string
+  status: 'pending' | 'running' | 'done' | 'failed' | 'skipped'
+  conversationId: string | null
+  output: string | null
+}
+
+export interface FlowRun {
+  id: string
+  flowId: string
+  input: string
+  status: FlowRunStatus
+  steps: FlowRunStep[]
+  result: string | null
+  error: string | null
+  createdAt: string
+  updatedAt: string
+}
+
+/** One recorded browser action. Values may hold {{placeholders}} filled in at replay time. */
+export interface RecordedStep {
+  kind: 'navigate' | 'click' | 'type' | 'press' | 'select'
+  selector?: string
+  value?: string
+  url?: string
+  /** What the person saw, e.g. the button text. Shown in the step list. */
+  label?: string
+}
+
+/** A browser routine the person recorded once and teammates can replay. */
+export interface Recording {
+  id: string
+  name: string
+  description: string
+  startUrl: string
+  steps: RecordedStep[]
+  createdAt: string
+}
+
+export type TeammateInput = Omit<Teammate, 'id' | 'status' | 'createdAt' | 'listening' | 'workDir' | 'riskCheck' | 'kind' | 'avatarSetup' | 'modelOptions'> & {
+  modelOptions?: ModelOptions
+  workDir?: string | null
+  riskCheck?: boolean
+  kind?: 'teammate' | 'avatar'
+}
 
 /** Several teammates working together. The leader takes requests and hands parts to members. */
 export interface Group {
@@ -44,8 +142,107 @@ export interface Skill {
   id: string
   name: string
   description: string
+  /** The SKILL.md body. Teammates see only name + description until they load it with use_skill. */
   instructions: string
   builtin: boolean
+  /** Where it came from: "owner/repo/skill" (Skill Market), "upload", "learned:<teammateId>", or null (built in / written here). */
+  source: string | null
+}
+
+/** A skill listed in the public skills.sh directory. */
+export interface MarketSkill {
+  /** owner/repo/skillId */
+  id: string
+  name: string
+  source: string
+  installs: number
+  installed: boolean
+}
+
+export type McpTransport = 'stdio' | 'http'
+
+/** An MCP server (a "connector"). Secret values are never sent to the UI. */
+export interface McpServer {
+  id: string
+  name: string
+  description: string
+  transport: McpTransport
+  command: string | null
+  args: string[]
+  url: string | null
+  /** Names of env vars (stdio) or headers (http) that have a value set. */
+  secretKeys: string[]
+  /** True when the connector has signed in to its service through the browser. */
+  signedIn: boolean
+  enabled: boolean
+  /** Where it was installed from: a featured id, a registry name, or null for a custom server. */
+  origin: string | null
+}
+
+export interface McpServerInput {
+  id?: string
+  name: string
+  description: string
+  transport: McpTransport
+  command: string | null
+  args: string[]
+  url: string | null
+  /** Env vars (stdio) or headers (http) to set. An empty string removes one; omitted keys keep their value. */
+  secrets: Record<string, string>
+  enabled: boolean
+  origin: string | null
+}
+
+export interface McpTool {
+  name: string
+  description: string
+  readOnly: boolean
+}
+
+export interface McpStatus {
+  /** 'auth' means the service needs the user to sign in through the browser first. */
+  state: 'off' | 'connecting' | 'connected' | 'auth' | 'error'
+  error?: string
+  tools: McpTool[]
+}
+
+/** A connector Teamly can install: featured, or from the official MCP Registry. */
+export interface MarketConnector {
+  id: string
+  name: string
+  description: string
+  category: string
+  websiteUrl: string | null
+  /** How Teamly runs it, or null when it can't (e.g. needs Docker or an unsupported runtime). */
+  install: Omit<McpServerInput, 'secrets' | 'enabled'> | null
+  /** Values the user must or may provide: env vars (stdio) or headers (http). */
+  inputs: { name: string; description: string; required: boolean; secret: boolean; placeholder?: string }[]
+  installed: boolean
+  featured: boolean
+  /** True when adding it opens the service's own sign-in page. */
+  signIn?: boolean
+}
+
+/** A plugin in the Plugin Market (open Claude Code plugin format): a bundle of skills, commands and MCP servers. */
+export interface MarketPlugin {
+  id: string
+  name: string
+  description: string
+  category: string
+  author: string
+  homepage: string | null
+  /** False when Teamly can't fetch it (not hosted on GitHub). */
+  installable: boolean
+  installed: boolean
+}
+
+export interface InstalledPlugin {
+  name: string
+  skillIds: string[]
+  serverIds: string[]
+  /** Settings its connectors still need, as "server: VARIABLE". */
+  needs: string[]
+  installedAt: number
 }
 
 export type ChatRole = 'user' | 'assistant' | 'tool' | 'system'
@@ -63,7 +260,7 @@ export interface ChatMessage {
   createdAt: string
 }
 
-export type ConversationSource = 'app' | 'slack' | 'trigger' | 'api' | 'group'
+export type ConversationSource = 'app' | 'slack' | 'trigger' | 'api' | 'group' | 'flow' | 'avatar'
 
 export interface Conversation {
   id: string
@@ -172,6 +369,14 @@ export interface Settings {
   apiPort: number
   hasApiToken: boolean
   onboarded: boolean
+  /** Language teammates reply in. 'auto' = the language the person wrote in. */
+  responseLanguage: string
+  /** After a complex task, teammates may write a reusable skill from what they did. */
+  selfEvolve: boolean
+  launchAtLogin: boolean
+  keepAwake: boolean
+  /** The person using Teamly, shown in the sidebar. */
+  userName: string
 }
 
 export type SecretName = 'nimKey' | 'slackBotToken' | 'slackAppToken' | 'githubToken' | 'mem0Key' | 'apiToken'
@@ -182,6 +387,11 @@ export interface SettingsPatch {
   memoryMode?: 'local' | 'platform'
   apiPort?: number
   onboarded?: boolean
+  responseLanguage?: string
+  selfEvolve?: boolean
+  launchAtLogin?: boolean
+  keepAwake?: boolean
+  userName?: string
   secrets?: Partial<Record<SecretName, string>>
 }
 
@@ -215,9 +425,51 @@ export interface ConnectorStatus {
 export type TeamlyEvent =
   | { type: 'message'; message: ChatMessage }
   | { type: 'delta'; conversationId: string; text: string }
-  | { type: 'task'; task: Task }
+  | { type: 'task'; task?: Task }
   | { type: 'approval'; approval: Approval }
   | { type: 'teammate'; teammate: Teammate }
   | { type: 'group'; group: Group | null; id: string }
   | { type: 'activity'; entry: ActivityEntry }
   | { type: 'connectors'; status: ConnectorStatus }
+  | { type: 'mcp'; id: string; status: McpStatus }
+  | { type: 'skills' }
+  | { type: 'flow' }
+  | { type: 'flowRun'; run: FlowRun }
+  | { type: 'recording' }
+  | { type: 'settings' }
+  | { type: 'update'; state: UpdateState }
+  | { type: 'thinking'; conversationId: string; phase: 'waiting' | 'thinking' | 'tool'; text?: string }
+  | { type: 'recorder'; state: 'recording' | 'stopped'; url: string; steps: RecordedStep[] }
+
+/** A file in a teammate's work folder. */
+export interface WorkFile {
+  /** Relative to the work folder, with forward slashes. */
+  path: string
+  absPath: string
+  size: number
+  modifiedAt: string
+}
+
+/** Where the app's self-update stands. */
+/** How Teamly can be removed from this computer, for the Uninstall section of Settings. */
+export interface UninstallInfo {
+  method: 'nsis' | 'store' | 'mac' | 'appimage' | 'deb' | 'portable' | 'dev'
+  supported: boolean
+  note: string
+  /** Folders removed (to the Recycle Bin / Trash) when the person also removes their data. */
+  dataDirs: string[]
+  /** The workspace, when it is a general folder Teamly should not remove. */
+  keptDirs: string[]
+}
+
+export interface UpdateState {
+  status: 'idle' | 'dev' | 'checking' | 'current' | 'downloading' | 'ready' | 'error'
+  /** The running version. */
+  version: string
+  /** The version being downloaded or ready to install. */
+  next?: string
+  progress?: number
+  notes?: string
+  checkedAt?: string
+  error?: string
+}

@@ -33,7 +33,7 @@ function GroupForm({ value, onChange, teammates }: { value: GroupInput; onChange
             return (
               <div key={t.id} className={cx('flex items-center gap-3 rounded-xl border p-3', isMember ? 'border-ink-100' : 'border-ink-700')}>
                 <button onClick={() => toggle(t.id)} className="flex flex-1 items-center gap-3 text-left">
-                  <span className={cx('flex h-5 w-5 items-center justify-center rounded-md border', isMember ? 'border-ink-100 bg-ink-100 text-white' : 'border-ink-600')}>
+                  <span className={cx('flex h-5 w-5 items-center justify-center rounded-md border', isMember ? 'border-brand-500 bg-brand-500 text-white' : 'border-ink-600')}>
                     {isMember && <Check size={12} />}
                   </span>
                   <Avatar avatar={t.avatar} color={t.color} size={30} />
@@ -54,7 +54,7 @@ function GroupForm({ value, onChange, teammates }: { value: GroupInput; onChange
           })}
         </div>
       </div>
-      <Field label="Slack channel ID (optional)" hint="Mentions of the Teamly bot in this channel go to the group's leader. Find the ID in Slack under channel details.">
+      <Field label="Slack channel ID (optional)" hint="Only if you also use Slack: mentions of the Teamly bot in this channel go to the group's leader. The group chat in Teamly works without it.">
         <Input value={value.slackChannel ?? ''} onChange={(e) => onChange({ ...value, slackChannel: e.target.value.trim() || null })} placeholder="C0123456789" className="font-mono" />
       </Field>
     </div>
@@ -70,19 +70,24 @@ export function NewGroupPage() {
     if (!form.leaderId && teammates.data?.[0]) setForm((f) => ({ ...f, leaderId: teammates.data![0].id, memberIds: [teammates.data![0].id] }))
   }, [teammates.data])
   return (
-    <div>
-      <PageHeader title="New group" subtitle="Put several teammates on one workspace. The leader takes requests, hands parts to the others and brings the results together." />
-      <div className="max-w-3xl px-10 pb-10">
-        <GroupForm value={form} onChange={setForm} teammates={teammates.data ?? []} />
+    <div className="mx-auto w-full max-w-[960px]">
+      <PageHeader
+        title="New group"
+        subtitle="Put several teammates on one workspace. The leader takes requests, hands parts to the others and brings the results together."
+        actions={
+          <>
+            <Button variant="ghost" onClick={() => nav(-1)}>
+              Cancel
+            </Button>
+            <Button variant="primary" onClick={() => void api.saveGroup(form).then((g) => nav(`/groups/${g.id}`), (e: Error) => setErr(e.message))}>
+              Create group
+            </Button>
+          </>
+        }
+      />
+      <div className="px-10 pb-10">
         <ErrorNote>{err}</ErrorNote>
-        <div className="mt-6 flex justify-end gap-2 border-t border-ink-700 pt-5">
-          <Button variant="ghost" onClick={() => nav(-1)}>
-            Cancel
-          </Button>
-          <Button variant="primary" onClick={() => void api.saveGroup(form).then((g) => nav(`/groups/${g.id}`), (e: Error) => setErr(e.message))}>
-            Create group
-          </Button>
-        </div>
+        <GroupForm value={form} onChange={setForm} teammates={teammates.data ?? []} />
       </div>
     </div>
   )
@@ -96,17 +101,17 @@ function ConfigTab({ group, teammates }: { group: Group; teammates: Teammate[] }
   const [confirm, setConfirm] = useState(false)
   useEffect(() => setForm(group), [group.id])
   return (
-    <div className="max-w-3xl px-10 py-7">
-      <GroupForm value={form} onChange={(v) => { setForm(v); setSaved(false) }} teammates={teammates} />
-      <ErrorNote>{err}</ErrorNote>
-      <div className="mt-6 flex justify-between border-t border-ink-700 pt-5">
+    <div className="max-w-3xl px-10 pb-10">
+      <div className="sticky top-0 z-10 -mx-10 mb-5 flex items-center justify-end gap-2 bg-white/95 px-10 py-3 backdrop-blur">
         <Button variant="danger" onClick={() => setConfirm(true)}>
           <Trash2 size={14} /> Delete group
         </Button>
-        <Button variant="primary" onClick={() => void api.saveGroup({ ...form, id: group.id }).then(() => setSaved(true), (e: Error) => setErr(e.message))}>
+        <Button variant="primary" disabled={saved} onClick={() => void api.saveGroup({ ...form, id: group.id }).then(() => setSaved(true), (e: Error) => setErr(e.message))}>
           {saved ? 'Saved' : 'Save changes'}
         </Button>
       </div>
+      <ErrorNote>{err}</ErrorNote>
+      <GroupForm value={form} onChange={(v) => { setForm(v); setSaved(false) }} teammates={teammates} />
       <Modal open={confirm} onClose={() => setConfirm(false)} title={`Delete ${group.name}?`}>
         <p className="text-sm text-ink-300">The teammates stay. Only the group and its settings are removed.</p>
         <div className="mt-5 flex justify-end gap-2">
@@ -197,7 +202,7 @@ export function GroupPage() {
                   <button key={t.id} onClick={() => nav(t.source === 'group' ? `/teammates/${t.teammateId}?c=${t.conversationId}` : `/groups/${g.id}?c=${t.conversationId}`)} className="flex w-full items-center gap-3 px-5 py-3.5 text-left hover:bg-ink-850">
                     {m && <Avatar avatar={m.avatar} color={m.color} size={28} />}
                     <div className="min-w-0 flex-1">
-                      <p className="truncate text-[15px]">{t.title}</p>
+                      <p className="truncate text-[14px]">{t.title}</p>
                       <p className="text-[13px] text-ink-400">
                         {m?.name} · {t.source === 'group' ? 'hand-off' : `via ${t.source}`} · {timeAgo(t.createdAt)}
                       </p>

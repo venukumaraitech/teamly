@@ -30,8 +30,8 @@ export function HomePage() {
 
   const connected = connectors.data?.slack === 'connected'
   const STEPS = [
-    { title: 'Connect Slack', hint: connected ? 'Connected' : 'Add bot and app tokens in Settings', to: '/settings', icon: <MessagesSquare size={18} />, done: connected },
-    { title: 'Bind a channel or DM', hint: 'Give a group its own channel', to: (d?.groups[0] ? `/groups/${d.groups[0].id}` : '/groups/new'), icon: <Link2 size={18} />, done: !!d?.groups.some((g) => g.slackChannel) },
+    { title: 'Hire a teammate', hint: 'Pick a role from the Talent Market', to: '/teammates/new', icon: <Plus size={18} />, done: (d?.teammates.length ?? 0) > 0 },
+    { title: 'Start a group chat', hint: 'Your team chat, built in. No Slack needed', to: d?.groups[0] ? `/groups/${d.groups[0].id}` : '/groups/new', icon: <MessagesSquare size={18} />, done: (d?.groups.length ?? 0) > 0 },
     { title: 'Teammates collaborate', hint: 'The leader hands work to the others', to: '/board', icon: <Users size={18} />, done: (d?.runningTasks ?? 0) > 0 }
   ]
   const setupHints: { text: string; to: string }[] = []
@@ -47,14 +47,14 @@ export function HomePage() {
             <h1 className="mt-1 text-[32px] font-semibold tracking-tight">
               Put <span className="text-brand-500">@Teammates</span> to work in your team chat
             </h1>
-            <p className="mt-2 max-w-2xl text-[15px] text-ink-400">Mention a teammate in Slack or here, and it picks up the task, uses its tools and memory, and asks you before anything risky.</p>
+            <p className="mt-2 max-w-2xl text-[14px] text-ink-400">Mention a teammate in Teamly's own chat and it picks up the task, uses its tools and memory, and asks you before anything risky. Slack is optional.</p>
           </div>
           <div className="flex shrink-0 gap-2">
             <Button onClick={() => nav('/groups/new')}>
               <Users size={15} /> New group
             </Button>
-            <Button variant="primary" onClick={() => nav(connected ? '/teammates/new' : '/settings')}>
-              {connected ? <><Plus size={15} /> New teammate</> : <><AtSign size={15} /> Enable @Teammates</>}
+            <Button variant="primary" onClick={() => nav('/teammates/new')}>
+              <Plus size={15} /> New teammate
             </Button>
           </div>
         </div>

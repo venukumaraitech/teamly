@@ -17,7 +17,11 @@ Everything is stored in a folder on your computer (`~/Teamly` by default). The e
 | **Autonomous work** | Schedule triggers (cron) and webhook triggers per teammate, plus "Run now". |
 | **Memory** | Mem0. Local mode runs Mem0 inside the app with the bundled embedder and SQLite in your workspace folder. Platform mode uses your Mem0 API key. Each teammate has its own memory, which you can view, add to, edit and delete. Teammates learn from each finished task. |
 | **Knowledge base** | Add text, Markdown, CSV, JSON or code files. They're chunked and embedded locally and stored with sqlite-vec. Teammates search it with `search_knowledge`. |
-| **Skills** | Built-in working methods (planning, triage, change review, research, daily digest) plus your own. |
+| **Skills** | Open `SKILL.md` format. Install free skills from the Skill Market (the skills.sh directory), upload a skill folder, or write your own. Teammates see each skill's name and description and load the full skill (and its bundled files) only when a task needs it. With self-evolving skills on, a teammate turns a long, successful task into a reusable skill. |
+| **Connectors (MCP)** | A catalogue of 55 connectors (Notion, Linear, Atlassian, ClickUp, Sentry, Stripe, Supabase, Neon, Vercel, Cloudflare, Figma, Zapier, Attio, Apollo and more), each pointing at the service's own official MCP server. Remote ones sign in through your browser (OAuth with PKCE); tokens are encrypted with the OS keychain. DeepWiki, Context7, Hugging Face and Cloudflare Docs are added on first run. You can also search the official MCP Registry or add any local command or URL. |
+| **Plugins** | The Plugin Market lists the 300+ plugins in the open Claude Code plugin marketplace. Installing one adds its skills and commands as skills and its MCP servers as connectors. |
+| **Included skills** | 14 Apache-2.0 skills from `anthropics/skills` ship in `resources/default-skills` (pdf, docx, xlsx, pptx, skill-creator, frontend-design, webapp-testing, mcp-builder and more). Refresh them with `node scripts/fetch-default-skills.mjs`. |
+| **Work folder and shell** | Point a teammate at a project folder. File tools and `run_command` (PowerShell on Windows, sh elsewhere) work there. Risky commands (deleting, admin rights, download-and-run, killing processes, SSH keys…) pause for approval when "Confirm risky commands" is on. |
 | **Slack** | Socket Mode, so no public URL is needed. Mention the bot, optionally with a teammate's name (`@Teamly milo, turn this into a plan`). The teammate reads the thread and replies in it. |
 | **GitHub** | List and read issues, read files, open issues, comment, and open pull requests (branch + commit + PR), with your own token. |
 | **Local API** | `POST /api/teammates/:name/tasks` and `GET /api/tasks/:id` on `127.0.0.1`, with a bearer token shown in Settings. |
@@ -68,4 +72,8 @@ npm test             # runs under Electron's Node if native modules were built f
 4. Paste both tokens in Teamly → Settings → Slack.
 
 ## Credits
-The Teamly Bot mascot is original to Teamly. Portraits use the [Notionists](https://www.dicebear.com/styles/notionists/) design by Zoish (CC0 1.0), rendered with [DiceBear](https://www.dicebear.com/) (MIT).
+Portraits use the [Notionists](https://www.dicebear.com/styles/notionists/) design by Zoish (CC0 1.0), rendered with [DiceBear](https://www.dicebear.com/) (MIT).
+
+## License
+
+MIT © Venu Kumar Mutyala. See [LICENSE](LICENSE).

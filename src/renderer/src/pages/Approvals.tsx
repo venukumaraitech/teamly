@@ -11,9 +11,9 @@ export function ApprovalsPage() {
   const byId = new Map((teammates.data ?? []).map((t) => [t.id, t]))
   const items = (list.data ?? []).filter((a) => (tab === 'pending' ? a.status === 'pending' : a.status !== 'pending'))
   return (
-    <div>
+    <div className="mx-auto w-full max-w-[960px]">
       <PageHeader title="Approvals" subtitle="Teammates stop and ask here before risky actions such as posting, opening pull requests or filing issues." />
-      <div className="max-w-3xl px-10 py-6">
+      <div className="px-10 py-6">
         <Tabs value={tab} onChange={setTab} tabs={[{ id: 'pending', label: 'Waiting' }, { id: 'history', label: 'History' }]} />
         <div className="mt-5 space-y-3">
           {items.map((a) => (

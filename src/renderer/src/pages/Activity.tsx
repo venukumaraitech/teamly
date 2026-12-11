@@ -19,9 +19,9 @@ export function ActivityPage() {
   const teammates = useData(() => api.listTeammates(), [])
   const names = new Map((teammates.data ?? []).map((t) => [t.id, t.name]))
   return (
-    <div>
+    <div className="mx-auto w-full max-w-[960px]">
       <PageHeader title="Activity" subtitle="Every action teammates take is recorded here, on this computer." />
-      <div className="max-w-4xl px-10 py-6">
+      <div className="px-10 py-6">
         <div className="overflow-hidden rounded-xl border border-ink-700">
           <table className="w-full text-sm">
             <thead className="bg-ink-900 text-left text-[11px] uppercase tracking-wider text-ink-400">

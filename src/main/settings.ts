@@ -1,4 +1,5 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { userInfo } from 'node:os'
 import { join } from 'node:path'
 import type { SecretName, Settings, SettingsPatch } from '@shared/types'
 
@@ -17,6 +18,21 @@ interface StoredSettings {
   memoryMode: 'local' | 'platform'
   apiPort: number
   onboarded: boolean
+  responseLanguage: string
+  selfEvolve: boolean
+  launchAtLogin: boolean
+  keepAwake: boolean
+  userName: string
+}
+
+/** The computer's login name, shown until the person sets their own. */
+function osUser(): string {
+  try {
+    const n = userInfo().username
+    return n.charAt(0).toUpperCase() + n.slice(1)
+  } catch {
+    return 'You'
+  }
 }
 
 const DEFAULTS: StoredSettings = {
@@ -24,7 +40,12 @@ const DEFAULTS: StoredSettings = {
   defaultModel: DEFAULT_MODEL,
   memoryMode: 'local',
   apiPort: 4517,
-  onboarded: false
+  onboarded: false,
+  responseLanguage: 'auto',
+  selfEvolve: true,
+  launchAtLogin: false,
+  keepAwake: true,
+  userName: ''
 }
 
 /**
@@ -37,7 +58,7 @@ export class SettingsStore {
 
   constructor(
     readonly workspaceDir: string,
-    private readonly box: SecretBox
+    readonly box: SecretBox
   ) {
     mkdirSync(workspaceDir, { recursive: true })
     this.data = { ...DEFAULTS, ...this.read<StoredSettings>('settings.json', DEFAULTS) }
@@ -99,6 +120,11 @@ export class SettingsStore {
       memoryMode: this.data.memoryMode,
       apiPort: this.data.apiPort,
       onboarded: this.data.onboarded,
+      responseLanguage: this.data.responseLanguage,
+      selfEvolve: this.data.selfEvolve,
+      launchAtLogin: this.data.launchAtLogin,
+      keepAwake: this.data.keepAwake,
+      userName: this.data.userName || osUser(),
       hasNimKey: has('nimKey'),
       hasSlackBotToken: has('slackBotToken'),
       hasSlackAppToken: has('slackAppToken'),

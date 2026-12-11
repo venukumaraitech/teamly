@@ -21,6 +21,12 @@ const KIND: Record<string, { label: string; icon: React.ReactNode; tone: string 
   'teammate.created': { label: 'Teammate hired', icon: <UserPlus size={16} />, tone: 'bg-brand-50 text-brand-300' },
   'teammate.paused': { label: 'Paused', icon: <Pause size={16} />, tone: 'bg-ink-800 text-ink-300' },
   'teammate.resumed': { label: 'Resumed', icon: <Play size={16} />, tone: 'bg-mint-400/10 text-mint-400' },
+  'skill.learned': { label: 'New skill learned', icon: <Sparkles size={16} />, tone: 'bg-mint-400/10 text-mint-400' },
+  'skill.installed': { label: 'Skill added', icon: <Sparkles size={16} />, tone: 'bg-brand-50 text-brand-300' },
+  'skill.used': { label: 'Skill used', icon: <Sparkles size={16} />, tone: 'bg-brand-50 text-brand-300' },
+  'skill.error': { label: 'Skill issue', icon: <AlertTriangle size={16} />, tone: 'bg-amber-400/10 text-amber-400' },
+  'connector.connected': { label: 'Connector ready', icon: <CheckCircle2 size={16} />, tone: 'bg-mint-400/10 text-mint-400' },
+  'connector.error': { label: 'Connector issue', icon: <AlertTriangle size={16} />, tone: 'bg-rose-400/10 text-rose-400' },
   tool: { label: 'Tool used', icon: <Sparkles size={16} />, tone: 'bg-amber-400/10 text-amber-400' }
 }
 

@@ -127,6 +127,72 @@ const MIGRATIONS: string[] = [
   `,
   `
   UPDATE teammates SET avatar = 'face:' || name WHERE avatar NOT LIKE 'buddy:%' AND avatar NOT LIKE 'face:%' AND avatar NOT LIKE 'data:image/%';
+  `,
+  `
+  ALTER TABLE skills ADD COLUMN source TEXT;
+  ALTER TABLE teammates ADD COLUMN work_dir TEXT;
+  ALTER TABLE teammates ADD COLUMN risk_check INTEGER NOT NULL DEFAULT 1;
+  `,
+  `
+  ALTER TABLE teammates ADD COLUMN kind TEXT NOT NULL DEFAULT 'teammate';
+  ALTER TABLE teammates ADD COLUMN avatar_setup TEXT;
+  CREATE TABLE flows (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    description TEXT NOT NULL DEFAULT '',
+    steps TEXT NOT NULL DEFAULT '[]',
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+  );
+  CREATE TABLE flow_runs (
+    id TEXT PRIMARY KEY,
+    flow_id TEXT NOT NULL REFERENCES flows(id) ON DELETE CASCADE,
+    input TEXT NOT NULL DEFAULT '',
+    status TEXT NOT NULL,
+    steps TEXT NOT NULL DEFAULT '[]',
+    result TEXT,
+    error TEXT,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+  );
+  CREATE INDEX flow_runs_flow ON flow_runs(flow_id, created_at);
+  CREATE TABLE recordings (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    description TEXT NOT NULL DEFAULT '',
+    start_url TEXT NOT NULL,
+    steps TEXT NOT NULL DEFAULT '[]',
+    created_at TEXT NOT NULL
+  );
+  `,
+  `
+  ALTER TABLE teammates ADD COLUMN model_options TEXT;
+  DELETE FROM approvals WHERE conversation_id NOT IN (SELECT id FROM conversations);
+  DELETE FROM tasks WHERE conversation_id NOT IN (SELECT id FROM conversations);
+  `,
+  // Teammates that can write files also get the built-in PowerPoint and PDF makers.
+  `
+  UPDATE teammates SET tools = json_insert(tools, '$[#]', 'create_presentation')
+    WHERE EXISTS (SELECT 1 FROM json_each(teammates.tools) WHERE value = 'write_file')
+      AND NOT EXISTS (SELECT 1 FROM json_each(teammates.tools) WHERE value = 'create_presentation');
+  UPDATE teammates SET tools = json_insert(tools, '$[#]', 'create_pdf')
+    WHERE EXISTS (SELECT 1 FROM json_each(teammates.tools) WHERE value = 'write_file')
+      AND NOT EXISTS (SELECT 1 FROM json_each(teammates.tools) WHERE value = 'create_pdf');
+  `,
+  // Word, Excel and file conversion for the same teammates.
+  `
+  UPDATE teammates SET tools = json_insert(tools, '$[#]', 'create_document')
+    WHERE EXISTS (SELECT 1 FROM json_each(teammates.tools) WHERE value = 'write_file')
+      AND NOT EXISTS (SELECT 1 FROM json_each(teammates.tools) WHERE value = 'create_document');
+  UPDATE teammates SET tools = json_insert(tools, '$[#]', 'create_spreadsheet')
+    WHERE EXISTS (SELECT 1 FROM json_each(teammates.tools) WHERE value = 'write_file')
+      AND NOT EXISTS (SELECT 1 FROM json_each(teammates.tools) WHERE value = 'create_spreadsheet');
+  UPDATE teammates SET tools = json_insert(tools, '$[#]', 'convert_file')
+    WHERE EXISTS (SELECT 1 FROM json_each(teammates.tools) WHERE value = 'write_file')
+      AND NOT EXISTS (SELECT 1 FROM json_each(teammates.tools) WHERE value = 'convert_file');
+  `,
+  `
+  UPDATE teammates SET avatar = 'face:' || name WHERE avatar LIKE 'buddy:%';
   `
 ]
 
@@ -143,7 +209,9 @@ export function openDatabase(file: string): DB {
   const db = new Database(file)
   db.pragma('journal_mode = WAL')
   db.pragma('foreign_keys = ON')
-  sqliteVec.load(db)
+  // In a packaged app the extension's .dll/.so/.dylib is unpacked next to app.asar;
+  // SQLite can't load a native library from inside the archive.
+  db.loadExtension(sqliteVec.getLoadablePath().replace(/app\.asar([\\/])/, 'app.asar.unpacked$1'))
   db.exec(`CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)`)
   const current = Number(
     (db.prepare(`SELECT value FROM meta WHERE key = 'schema_version'`).get() as { value: string } | undefined)?.value ?? 0

@@ -28,6 +28,10 @@ export class FakeEmbedder implements Embedder {
 
 export interface ScriptedTurn {
   content?: string
+  /** Reasoning the model "thinks" before answering, sent as a chunk. */
+  reasoning?: string
+  /** Never answers; ends only when the request is aborted. */
+  hang?: boolean
   toolCalls?: { name: string; args: unknown }[]
 }
 
@@ -38,15 +42,26 @@ export function fakeNim(turns: ScriptedTurn[]): { factory: (b: string, k: string
   const client = {
     chat: {
       completions: {
-        stream: (body: unknown) => {
+        // Planning calls (TeamFlow, the avatar) use a single non-streaming reply.
+        create: async (body: unknown) => {
+          requests.push(JSON.parse(JSON.stringify(body)))
+          const turn = turns[i++] ?? { content: 'done' }
+          return { choices: [{ finish_reason: 'stop', message: { role: 'assistant', content: turn.content ?? null } }] }
+        },
+        stream: (body: unknown, opts?: { signal?: AbortSignal }) => {
           requests.push(JSON.parse(JSON.stringify(body)))
           const turn = turns[i++] ?? { content: 'done' }
           const listeners: ((e: { delta: string }) => void)[] = []
+          const chunks: ((c: unknown) => void)[] = []
           return {
-            on: (ev: string, cb: (e: { delta: string }) => void) => {
-              if (ev === 'content.delta') listeners.push(cb)
+            on: (ev: string, cb: (e: never) => void) => {
+              if (ev === 'content.delta') listeners.push(cb as (e: { delta: string }) => void)
+              if (ev === 'chunk') chunks.push(cb as (c: unknown) => void)
             },
             finalChatCompletion: async () => {
+              if (turn.hang)
+                await new Promise((_, reject) => opts?.signal?.addEventListener('abort', () => reject(new Error('Request was aborted.'))))
+              if (turn.reasoning) chunks.forEach((c) => c({ choices: [{ delta: { reasoning_content: turn.reasoning } }] }))
               if (turn.content) listeners.forEach((l) => l({ delta: turn.content! }))
               return {
                 choices: [
@@ -85,6 +100,7 @@ export function makeCore(turns: ScriptedTurn[] = [], fetchImpl?: typeof fetch) {
     workspaceDir: dir,
     modelsDir: join(dir, 'models'),
     secretBox: plainBox,
+    installDefaults: false,
     embedder: new FakeEmbedder(),
     openai: nim.factory,
     fetch: fetchImpl
@@ -93,9 +109,9 @@ export function makeCore(turns: ScriptedTurn[] = [], fetchImpl?: typeof fetch) {
   return { core, dir, nim }
 }
 
-export const waitFor = async (fn: () => boolean, ms = 3000): Promise<void> => {
+export const waitFor = async (fn: () => boolean | Promise<boolean>, ms = 3000): Promise<void> => {
   const start = Date.now()
-  while (!fn()) {
+  while (!(await fn())) {
     if (Date.now() - start > ms) throw new Error('timed out')
     await new Promise((r) => setTimeout(r, 10))
   }

@@ -1,4 +1,13 @@
+import type { McpServerInput, UninstallInfo, UpdateState } from '@shared/types'
 import type { TeamlyCore } from './core'
+import { RISK_RULES } from './shell'
+import { SKILL_CATEGORIES, skillFiles } from './skills'
+import { AVATAR_FILE_TYPES } from './avatar'
+
+const need = (core: TeamlyCore): NonNullable<TeamlyCore['browser']> => {
+  if (!core.browser) throw new Error('Recording needs the Teamly desktop app.')
+  return core.browser
+}
 
 /**
  * Every method the renderer may call. The preload bridge exposes exactly these names,
@@ -11,6 +20,7 @@ export function handlers(core: TeamlyCore) {
     settings: () => core.settings.view(),
     updateSettings: (patch: Parameters<TeamlyCore['updateSettings']>[0]) => core.updateSettings(patch).then(() => core.settings.view()),
     listModels: () => core.listModels(),
+    testModel: (model: string) => core.testModel(model),
     connectors: () => core.status,
     apiInfo: () => core.apiInfo(),
 
@@ -45,7 +55,42 @@ export function handlers(core: TeamlyCore) {
 
     listSkills: () => s.listSkills(),
     saveSkill: (skill: Parameters<TeamlyCore['saveSkill']>[0]) => core.saveSkill(skill),
-    deleteSkill: (id: string) => s.deleteSkill(id),
+    deleteSkill: (id: string) => core.skills.remove(id),
+    skillFiles: (id: string) => skillFiles(core.settings.workspaceDir, id),
+    searchSkillMarket: (q: string) => core.skills.search(q),
+    cachedSkillMarket: () => core.skills.cachedPopular(),
+    skillCategories: () => SKILL_CATEGORIES,
+    installSkill: async (marketId: string, assignAll: boolean) => {
+      const skill = await core.skills.install(marketId)
+      if (assignAll) core.skills.assignToAll(skill.id)
+      return skill
+    },
+    uploadSkill: (path: string, assignAll: boolean) => {
+      const skill = core.skills.upload(path)
+      if (assignAll) core.skills.assignToAll(skill.id)
+      return skill
+    },
+
+    listConnectors: () => core.mcp.list(),
+    connectorStatuses: () => core.mcp.statuses(),
+    featuredConnectors: () => core.mcp.featured(),
+    searchConnectorRegistry: (q: string) => core.mcp.searchRegistry(q),
+    saveConnector: async (input: McpServerInput, assignAll: boolean) => {
+      const saved = await core.mcp.saveServer(input)
+      if (assignAll) core.giveConnectorToAll(saved.id)
+      return saved
+    },
+    removeConnector: (id: string) => core.mcp.remove(id),
+    setConnectorEnabled: (id: string, enabled: boolean) => core.mcp.setEnabled(id, enabled),
+    reconnectConnector: (id: string) => core.mcp.connect(id),
+    signInConnector: (id: string) => core.mcp.signIn(id),
+    pluginMarket: (q: string) => core.plugins.market(q),
+    pluginLogo: (name: string) => core.plugins.logo(name),
+    installedPlugins: () => core.plugins.installed(),
+    installPlugin: (name: string, assignAll: boolean) => core.plugins.install(name, assignAll),
+    removePlugin: (name: string) => core.plugins.remove(name),
+    signOutConnector: (id: string) => core.mcp.signOut(id),
+    riskRules: () => RISK_RULES.map((r) => ({ id: r.id, category: r.category, level: r.level, label: r.label })),
 
     listTriggers: (teammateId?: string) => s.listTriggers(teammateId),
     saveTrigger: (t: Parameters<TeamlyCore['saveTrigger']>[0]) => core.saveTrigger(t),
@@ -67,7 +112,42 @@ export function handlers(core: TeamlyCore) {
     deleteDoc: (id: string) => core.knowledge.deleteDoc(id),
     searchKnowledge: (q: string) => core.knowledge.search(q, 8),
 
-    teammateFolder: (id: string) => core.filesDir(id)
+    teammateFolder: (id: string) => core.workDir(id),
+    attachFiles: (id: string, paths: string[]) => core.attachFiles(id, paths),
+    listWorkFiles: (id: string) => core.listWorkFiles(id),
+    deleteWorkFile: (id: string, rel: string) => core.deleteWorkFile(id, rel),
+
+    listFlows: () => s.listFlows(),
+    getFlow: (id: string) => s.getFlow(id),
+    saveFlow: (f: Parameters<TeamlyCore['flows']['save']>[0]) => core.flows.save(f),
+    deleteFlow: (id: string) => s.deleteFlow(id),
+    planFlow: (request: string) => core.flows.plan(request),
+    runFlow: (id: string, input: string) => core.flows.start(id, input),
+    cancelFlowRun: (runId: string) => core.flows.cancel(runId),
+    listFlowRuns: (flowId?: string) => s.listFlowRuns(flowId),
+
+    avatarLearn: (input: Parameters<TeamlyCore['avatar']['learn']>[0]) => core.avatar.learn(input),
+    avatarVisibility: (v: 'private' | 'team') => core.avatar.setVisibility(v),
+    avatarReset: () => core.avatar.reset(),
+    avatarFileTypes: () => AVATAR_FILE_TYPES,
+
+    listRecordings: () => s.listRecordings(),
+    saveRecording: (r: Parameters<typeof s.saveRecording>[0]) => {
+      if (!r.name.trim()) throw new Error('Give the recording a name.')
+      const clash = s.findRecording(r.name)
+      if (clash && clash.id !== r.id) throw new Error(`There is already a recording called "${r.name}".`)
+      if (r.steps.length === 0) throw new Error('This recording has no steps.')
+      return s.saveRecording({ ...r, name: r.name.trim() })
+    },
+    deleteRecording: (id: string) => s.deleteRecording(id),
+    startRecording: (url: string) => need(core).start(url),
+    recordingGo: (url: string) => need(core).go(url),
+    stopRecording: () => need(core).stop(),
+    replayRecording: async (id: string, values: Record<string, string>) => {
+      const rec = s.getRecording(id)
+      if (!rec) throw new Error('Recording not found')
+      return need(core).replay(rec, values)
+    }
   }
 }
 
@@ -77,8 +157,17 @@ type Handlers = ReturnType<typeof handlers>
 export interface ShellApi {
   pickFiles: () => Promise<string[]>
   openPath: (path: string) => Promise<void>
+  showInFolder: (path: string) => Promise<void>
+  getZoom: () => Promise<number>
+  updateState: () => Promise<UpdateState>
+  checkForUpdates: () => Promise<UpdateState>
+  installUpdate: () => Promise<void>
+  setZoom: (zoom: number) => Promise<number>
   openExternal: (url: string) => Promise<void>
   chooseWorkspace: () => Promise<string | null>
+  pickFolder: (title?: string) => Promise<string | null>
+  uninstallInfo: () => Promise<UninstallInfo>
+  uninstall: (removeData: boolean) => Promise<{ ok: boolean; message?: string }>
 }
 
 export type TeamlyApi = {
@@ -87,4 +176,4 @@ export type TeamlyApi = {
     onEvent: (cb: (e: import('@shared/types').TeamlyEvent) => void) => () => void
   }
 
-export const SHELL_METHODS: (keyof ShellApi)[] = ['pickFiles', 'openPath', 'openExternal', 'chooseWorkspace']
+export const SHELL_METHODS: (keyof ShellApi)[] = ['pickFiles', 'openPath', 'showInFolder', 'getZoom', 'setZoom', 'updateState', 'checkForUpdates', 'installUpdate', 'openExternal', 'chooseWorkspace', 'pickFolder', 'uninstallInfo', 'uninstall']

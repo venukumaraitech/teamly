@@ -6,9 +6,13 @@ import type {
   ChatMessage,
   Conversation,
   ConversationSource,
+  Flow,
+  FlowRun,
+  Recording,
   Group,
   GroupInput,
   KnowledgeDoc,
+  ModelOptions,
   Skill,
   Task,
   TaskStatus,
@@ -18,10 +22,22 @@ import type {
   TeamlyEvent,
   Trigger
 } from '@shared/types'
+import { DEFAULT_MODEL_OPTIONS } from '@shared/types'
 import type { DB } from './db'
 import { newId, newToken, now, parseJson } from './util'
 
 type Row = Record<string, unknown>
+
+/** Keeps model options inside sensible bounds; anything unusable falls back to the default. */
+function cleanOptions(o?: Partial<ModelOptions> | null): ModelOptions {
+  const num = (v: unknown, min: number, max: number): number | null =>
+    typeof v === 'number' && Number.isFinite(v) ? Math.min(max, Math.max(min, v)) : null
+  return {
+    temperature: num(o?.temperature, 0, 2),
+    maxTokens: o?.maxTokens == null ? null : Math.round(num(o.maxTokens, 256, 65536) ?? 8192),
+    timeoutSec: o?.timeoutSec == null ? null : Math.round(num(o.timeoutSec, 15, 600) ?? 90)
+  }
+}
 
 const toTeammate = (r: Row): Teammate => ({
   id: r.id as string,
@@ -35,8 +51,43 @@ const toTeammate = (r: Row): Teammate => ({
   approvalTools: parseJson(r.approval_tools as string, []),
   skillIds: parseJson(r.skill_ids as string, []),
   model: (r.model as string) ?? null,
+  modelOptions: { ...DEFAULT_MODEL_OPTIONS, ...parseJson<Partial<ModelOptions>>(r.model_options as string, {}) },
   status: r.status as TeammateStatus,
   listening: r.listening === undefined ? true : !!r.listening,
+  workDir: (r.work_dir as string) ?? null,
+  riskCheck: r.risk_check === undefined ? true : !!r.risk_check,
+  kind: r.kind === 'avatar' ? 'avatar' : 'teammate',
+  avatarSetup: parseJson(r.avatar_setup as string, null),
+  createdAt: r.created_at as string
+})
+
+const toFlow = (r: Row): Flow => ({
+  id: r.id as string,
+  name: r.name as string,
+  description: r.description as string,
+  steps: parseJson(r.steps as string, []),
+  createdAt: r.created_at as string,
+  updatedAt: r.updated_at as string
+})
+
+const toRun = (r: Row): FlowRun => ({
+  id: r.id as string,
+  flowId: r.flow_id as string,
+  input: r.input as string,
+  status: r.status as FlowRun['status'],
+  steps: parseJson(r.steps as string, []),
+  result: (r.result as string) ?? null,
+  error: (r.error as string) ?? null,
+  createdAt: r.created_at as string,
+  updatedAt: r.updated_at as string
+})
+
+const toRecording = (r: Row): Recording => ({
+  id: r.id as string,
+  name: r.name as string,
+  description: r.description as string,
+  startUrl: r.start_url as string,
+  steps: parseJson(r.steps as string, []),
   createdAt: r.created_at as string
 })
 
@@ -128,7 +179,8 @@ const toSkill = (r: Row): Skill => ({
   name: r.name as string,
   description: r.description as string,
   instructions: r.instructions as string,
-  builtin: !!r.builtin
+  builtin: !!r.builtin,
+  source: (r.source as string) ?? null
 })
 
 /** All reads and writes to the local database, plus a change feed for the UI. */
@@ -178,8 +230,8 @@ export class Store {
     const id = newId()
     this.db
       .prepare(
-        `INSERT INTO teammates (id, name, role, avatar, color, instructions, boundaries, tools, approval_tools, skill_ids, model, status, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'idle', ?)`
+        `INSERT INTO teammates (id, name, role, avatar, color, instructions, boundaries, tools, approval_tools, skill_ids, model, model_options, work_dir, risk_check, kind, status, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'idle', ?)`
       )
       .run(
         id,
@@ -193,6 +245,10 @@ export class Store {
         JSON.stringify(input.approvalTools),
         JSON.stringify(input.skillIds),
         input.model,
+        JSON.stringify(cleanOptions(input.modelOptions)),
+        input.workDir ?? null,
+        input.riskCheck === false ? 0 : 1,
+        input.kind ?? 'teammate',
         now()
       )
     const t = this.getTeammate(id)!
@@ -207,7 +263,7 @@ export class Store {
     checkAvatar(next.avatar)
     this.db
       .prepare(
-        `UPDATE teammates SET name=?, role=?, avatar=?, color=?, instructions=?, boundaries=?, tools=?, approval_tools=?, skill_ids=?, model=? WHERE id=?`
+        `UPDATE teammates SET name=?, role=?, avatar=?, color=?, instructions=?, boundaries=?, tools=?, approval_tools=?, skill_ids=?, model=?, model_options=?, work_dir=?, risk_check=? WHERE id=?`
       )
       .run(
         next.name,
@@ -220,6 +276,9 @@ export class Store {
         JSON.stringify(next.approvalTools),
         JSON.stringify(next.skillIds),
         next.model,
+        JSON.stringify(cleanOptions(next.modelOptions)),
+        next.workDir ?? null,
+        next.riskCheck === false ? 0 : 1,
         id
       )
     const t = this.getTeammate(id)!
@@ -317,19 +376,35 @@ export class Store {
     return (this.db.prepare(q).all(...ids) as Row[]).map(toSkill)
   }
 
-  upsertSkill(skill: Omit<Skill, 'id'> & { id?: string }): Skill {
+  upsertSkill(skill: Omit<Skill, 'id' | 'source'> & { id?: string; source?: string | null }): Skill {
     const id = skill.id ?? newId()
     this.db
       .prepare(
-        `INSERT INTO skills (id, name, description, instructions, builtin) VALUES (?, ?, ?, ?, ?)
-         ON CONFLICT(id) DO UPDATE SET name=excluded.name, description=excluded.description, instructions=excluded.instructions`
+        `INSERT INTO skills (id, name, description, instructions, builtin, source) VALUES (?, ?, ?, ?, ?, ?)
+         ON CONFLICT(id) DO UPDATE SET name=excluded.name, description=excluded.description, instructions=excluded.instructions,
+           source=COALESCE(excluded.source, skills.source)`
       )
-      .run(id, skill.name, skill.description, skill.instructions, skill.builtin ? 1 : 0)
+      .run(id, skill.name, skill.description, skill.instructions, skill.builtin ? 1 : 0, skill.source ?? null)
+    this.emit({ type: 'skills' })
     return toSkill(this.db.prepare(`SELECT * FROM skills WHERE id=?`).get(id) as Row)
+  }
+
+  getSkill(id: string): Skill | null {
+    const r = this.db.prepare(`SELECT * FROM skills WHERE id=?`).get(id) as Row | undefined
+    return r ? toSkill(r) : null
+  }
+
+  skillBySource(source: string): Skill | null {
+    const r = this.db.prepare(`SELECT * FROM skills WHERE source=?`).get(source) as Row | undefined
+    return r ? toSkill(r) : null
   }
 
   deleteSkill(id: string): void {
     this.db.prepare(`DELETE FROM skills WHERE id=? AND builtin=0`).run(id)
+    for (const t of this.listTeammates()) {
+      if (t.skillIds.includes(id)) this.updateTeammate(t.id, { skillIds: t.skillIds.filter((x) => x !== id) })
+    }
+    this.emit({ type: 'skills' })
   }
 
   // ---------- conversations & messages ----------
@@ -374,8 +449,14 @@ export class Store {
     this.db.prepare(`UPDATE conversations SET title=? WHERE id=?`).run(title, id)
   }
 
+  /** Deletes a chat with its tasks and approvals, so the Tasks page never links to a missing chat. */
   deleteConversation(id: string): void {
-    this.db.prepare(`DELETE FROM conversations WHERE id=?`).run(id)
+    this.db.transaction(() => {
+      this.db.prepare(`DELETE FROM approvals WHERE conversation_id=?`).run(id)
+      this.db.prepare(`DELETE FROM tasks WHERE conversation_id=?`).run(id)
+      this.db.prepare(`DELETE FROM conversations WHERE id=?`).run(id)
+    })()
+    this.emit({ type: 'task' })
   }
 
   listMessages(conversationId: string): ChatMessage[] {
@@ -491,6 +572,8 @@ export class Store {
       data: data === undefined ? null : JSON.stringify(data),
       createdAt: now()
     }
+    // Background work (memory, skill learning) can finish after Teamly has shut the database.
+    if (!this.db.open) return entry
     this.db
       .prepare(`INSERT INTO activity (id, teammate_id, kind, message, data, created_at) VALUES (?, ?, ?, ?, ?, ?)`)
       .run(id, teammateId, kind, message, entry.data, entry.createdAt)
@@ -541,6 +624,108 @@ export class Store {
 
   deleteTrigger(id: string): void {
     this.db.prepare(`DELETE FROM triggers WHERE id=?`).run(id)
+  }
+
+  setAvatarSetup(id: string, setup: Teammate['avatarSetup']): Teammate {
+    this.db.prepare(`UPDATE teammates SET avatar_setup=? WHERE id=?`).run(setup ? JSON.stringify(setup) : null, id)
+    const t = this.getTeammate(id)!
+    this.emit({ type: 'teammate', teammate: t })
+    return t
+  }
+
+  // ---------- flows ----------
+  listFlows(): Flow[] {
+    return (this.db.prepare(`SELECT * FROM flows ORDER BY updated_at DESC`).all() as Row[]).map(toFlow)
+  }
+
+  getFlow(id: string): Flow | null {
+    const r = this.db.prepare(`SELECT * FROM flows WHERE id=?`).get(id) as Row | undefined
+    return r ? toFlow(r) : null
+  }
+
+  saveFlow(f: Pick<Flow, 'name' | 'description' | 'steps'> & { id?: string }): Flow {
+    const t = now()
+    const id = f.id ?? newId()
+    if (f.id && this.getFlow(f.id)) {
+      this.db.prepare(`UPDATE flows SET name=?, description=?, steps=?, updated_at=? WHERE id=?`).run(f.name, f.description, JSON.stringify(f.steps), t, id)
+    } else {
+      this.db.prepare(`INSERT INTO flows (id, name, description, steps, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)`).run(id, f.name, f.description, JSON.stringify(f.steps), t, t)
+    }
+    this.emit({ type: 'flow' })
+    return this.getFlow(id)!
+  }
+
+  deleteFlow(id: string): void {
+    this.db.prepare(`DELETE FROM flows WHERE id=?`).run(id)
+    this.emit({ type: 'flow' })
+  }
+
+  listFlowRuns(flowId?: string, limit = 50): FlowRun[] {
+    const rows = flowId
+      ? this.db.prepare(`SELECT * FROM flow_runs WHERE flow_id=? ORDER BY created_at DESC LIMIT ?`).all(flowId, limit)
+      : this.db.prepare(`SELECT * FROM flow_runs ORDER BY created_at DESC LIMIT ?`).all(limit)
+    return (rows as Row[]).map(toRun)
+  }
+
+  getFlowRun(id: string): FlowRun | null {
+    const r = this.db.prepare(`SELECT * FROM flow_runs WHERE id=?`).get(id) as Row | undefined
+    return r ? toRun(r) : null
+  }
+
+  createFlowRun(flowId: string, input: string, steps: FlowRun['steps']): FlowRun {
+    const id = newId()
+    const t = now()
+    this.db
+      .prepare(`INSERT INTO flow_runs (id, flow_id, input, status, steps, created_at, updated_at) VALUES (?, ?, ?, 'running', ?, ?, ?)`)
+      .run(id, flowId, input, JSON.stringify(steps), t, t)
+    const run = this.getFlowRun(id)!
+    this.emit({ type: 'flowRun', run })
+    return run
+  }
+
+  updateFlowRun(id: string, patch: Partial<Pick<FlowRun, 'status' | 'steps' | 'result' | 'error'>>): FlowRun {
+    const cur = this.getFlowRun(id)
+    if (!cur) throw new Error('Run not found')
+    const next = { ...cur, ...patch }
+    this.db
+      .prepare(`UPDATE flow_runs SET status=?, steps=?, result=?, error=?, updated_at=? WHERE id=?`)
+      .run(next.status, JSON.stringify(next.steps), next.result, next.error, now(), id)
+    const run = this.getFlowRun(id)!
+    this.emit({ type: 'flowRun', run })
+    return run
+  }
+
+  // ---------- recordings ----------
+  listRecordings(): Recording[] {
+    return (this.db.prepare(`SELECT * FROM recordings ORDER BY created_at DESC`).all() as Row[]).map(toRecording)
+  }
+
+  getRecording(id: string): Recording | null {
+    const r = this.db.prepare(`SELECT * FROM recordings WHERE id=?`).get(id) as Row | undefined
+    return r ? toRecording(r) : null
+  }
+
+  findRecording(name: string): Recording | null {
+    const r = this.db.prepare(`SELECT * FROM recordings WHERE lower(name)=lower(?)`).get(name.trim()) as Row | undefined
+    return r ? toRecording(r) : null
+  }
+
+  saveRecording(rec: Omit<Recording, 'id' | 'createdAt'> & { id?: string }): Recording {
+    const id = rec.id ?? newId()
+    if (rec.id && this.getRecording(rec.id)) {
+      this.db.prepare(`UPDATE recordings SET name=?, description=?, start_url=?, steps=? WHERE id=?`).run(rec.name, rec.description, rec.startUrl, JSON.stringify(rec.steps), id)
+    } else {
+      this.db
+        .prepare(`INSERT INTO recordings (id, name, description, start_url, steps, created_at) VALUES (?, ?, ?, ?, ?, ?)`)
+        .run(id, rec.name, rec.description, rec.startUrl, JSON.stringify(rec.steps), now())
+    }
+    this.emit({ type: 'recording' })
+    return this.getRecording(id)!
+  }
+
+  deleteRecording(id: string): void {
+    this.db.prepare(`DELETE FROM recordings WHERE id=?`).run(id)
+    this.emit({ type: 'recording' })
   }
 
   // ---------- knowledge ----------

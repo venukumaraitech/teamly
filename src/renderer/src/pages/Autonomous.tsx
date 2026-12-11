@@ -29,7 +29,7 @@ export function AutonomousPage() {
       <div className="px-10 pb-10">
         {triggers.data && triggers.data.length > 0 ? (
           <div className="overflow-hidden rounded-xl border border-ink-700">
-            <table className="w-full text-[15px]">
+            <table className="w-full text-[14px]">
               <thead className="bg-ink-850 text-left text-[14px] text-ink-400">
                 <tr>
                   <th className="px-5 py-3 font-normal">Automation</th>

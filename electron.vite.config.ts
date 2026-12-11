@@ -14,6 +14,8 @@ export default defineConfig({
   },
   renderer: {
     resolve: { alias: { '@shared': resolve('src/shared'), '@': resolve('src/renderer/src') } },
-    plugins: [react(), tailwindcss()]
+    plugins: [react(), tailwindcss()],
+    // Minified pages parse and start noticeably faster.
+    build: { minify: true }
   }
 })

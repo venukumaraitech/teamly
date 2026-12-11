@@ -3,12 +3,16 @@ import { useEffect, useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import type { MemoryItem, Teammate, TeammateInput, Trigger } from '@shared/types'
 import { AvatarMaker } from '../avatar/AvatarMaker'
+import { AvatarPanel } from '../components/AvatarPanel'
 import { Chat } from '../components/Chat'
+import { FilesTab } from '../components/FilesTab'
+import { WorkLog } from '../components/WorkLog'
 import { TriggerEditor } from '../components/TriggerEditor'
 import { DetailHeader } from '../components/DetailHeader'
 import { ChatAppCards, Facts, MembersTable } from '../components/Overview'
 import { Timeline } from '../components/Timeline'
 import { TeammateForm } from '../components/TeammateForm'
+import { ModelSelect } from '../components/ModelPicker'
 import { Avatar, Badge, Button, Card, Empty, ErrorNote, Field, Input, Modal, SectionTitle, Tabs, Textarea, Toggle } from '../components/ui'
 import { STATUS_LABEL, STATUS_TONE, api, timeAgo, useData } from '../lib'
 
@@ -115,7 +119,7 @@ export function MemoryTab({ scopeId, name }: { scopeId: string; name: string }) 
     p.then(mem.reload, (e: Error) => setErr(e.message))
   }
   return (
-    <div className="max-w-3xl px-10 py-7">
+    <div className="px-10 py-7">
       <SectionTitle title={`What ${teammate.name} remembers`} hint="Powered by Mem0 and stored on this computer. They learn from each finished task; you can correct or delete anything." />
       <div className="mb-4 flex gap-2">
         <Input value={adding} onChange={(e) => setAdding(e.target.value)} placeholder="Teach a fact, e.g. “Releases go out on Tuesdays”" onKeyDown={(e) => e.key === 'Enter' && adding.trim() && (run(api.addMemory(teammate.id, adding.trim())), setAdding(''))} />
@@ -167,21 +171,20 @@ function ProfileTab({ teammate }: { teammate: Teammate }) {
     setForm(rest)
   }, [teammate.id])
   return (
-    <div className="max-w-3xl px-10 py-7">
-      <TeammateForm value={form} onChange={(v) => { setForm(v); setSaved(false) }} />
-      <div className="mt-8 flex items-center justify-between border-t border-ink-700 pt-5">
-        <div className="flex gap-2">
-          <Button variant="ghost" onClick={() => void api.teammateFolder(teammate.id).then((p) => api.openPath(p))}>
-            <FolderOpen size={14} /> Open working folder
-          </Button>
-          <Button variant="danger" onClick={() => setConfirm(true)}>
-            <Trash2 size={14} /> Remove teammate
-          </Button>
-        </div>
-        <Button variant="primary" onClick={() => void api.updateTeammate(teammate.id, form).then(() => setSaved(true))}>
+    <div className="px-10 pb-10">
+      {/* Actions sit at the top right and stay there while scrolling. */}
+      <div className="sticky top-0 z-10 -mx-10 mb-5 flex items-center justify-end gap-2 bg-white/95 px-10 py-3 backdrop-blur">
+        <Button variant="ghost" onClick={() => void api.teammateFolder(teammate.id).then((p) => api.openPath(p))}>
+          <FolderOpen size={14} /> Open working folder
+        </Button>
+        <Button variant="danger" onClick={() => setConfirm(true)}>
+          <Trash2 size={14} /> Remove
+        </Button>
+        <Button variant="primary" disabled={saved} onClick={() => void api.updateTeammate(teammate.id, form).then(() => setSaved(true))}>
           {saved ? 'Saved' : 'Save changes'}
         </Button>
       </div>
+      <TeammateForm value={form} onChange={(v) => { setForm(v); setSaved(false) }} />
       <Modal open={confirm} onClose={() => setConfirm(false)} title={`Remove ${teammate.name}?`}>
         <p className="text-sm text-ink-300">Their conversations, tasks and triggers are deleted. Files in their working folder stay on disk.</p>
         <div className="mt-5 flex justify-end gap-2">
@@ -204,10 +207,13 @@ function OverviewTab({ teammate }: { teammate: Teammate }) {
   const tasks = useData(() => api.listTasks(teammate.id), [teammate.id], (e) => e.type === 'task')
   const triggers = useData(() => api.listTriggers(teammate.id), [teammate.id])
   const skills = useData(() => api.listSkills(), [])
+  const approvals = useData(() => api.listApprovals('pending'), [], (e) => e.type === 'approval')
   const done = (tasks.data ?? []).filter((t) => t.status === 'done').length
   const mySkills = (skills.data ?? []).filter((s) => teammate.skillIds.includes(s.id))
   return (
     <div className="space-y-9 px-10 py-7">
+      {teammate.kind === 'avatar' && <AvatarPanel teammate={teammate} />}
+      <WorkLog tasks={tasks.data ?? []} pending={(approvals.data ?? []).filter((a) => a.teammateId === teammate.id).length} />
       <section>
         <SectionTitle title="Profile" />
         <MembersTable members={[teammate]} defaultModel={settings.data?.defaultModel ?? ''} />
@@ -244,19 +250,20 @@ function OverviewTab({ teammate }: { teammate: Teammate }) {
   )
 }
 
-type Tab = 'overview' | 'chat' | 'memory' | 'tasks' | 'config'
+type Tab = 'overview' | 'chat' | 'files' | 'memory' | 'tasks' | 'config'
 
 export function TeammatePage() {
   const { id = '' } = useParams()
   const [params] = useSearchParams()
   const conv = params.get('c')
-  const [tab, setTab] = useState<Tab>(conv ? 'chat' : 'overview')
+  const asked = params.get('tab') as Tab | null
+  const [tab, setTab] = useState<Tab>(conv ? 'chat' : asked ?? 'overview')
   const [making, setMaking] = useState(false)
   const tm = useData(() => api.getTeammate(id), [id], (e) => e.type === 'teammate' && e.teammate.id === id)
   const pending = useData(() => api.listApprovals('pending'), [id], (e) => e.type === 'approval')
   useEffect(() => {
-    setTab(conv ? 'chat' : 'overview')
-  }, [id, conv])
+    setTab(conv ? 'chat' : asked ?? 'overview')
+  }, [id, conv, asked])
   const t = tm.data
   if (!t) return null
   const myPending = (pending.data ?? []).filter((a) => a.teammateId === t.id).length
@@ -264,10 +271,10 @@ export function TeammatePage() {
   return (
     <div className="flex h-full flex-col">
       <DetailHeader
-        kind="Teammate"
+        kind={t.kind === 'avatar' ? 'Personal Avatar' : 'Teammate'}
         avatar={
           <button onClick={() => setMaking(true)} title="Change avatar" className="rounded-full hover:opacity-90">
-            <Avatar avatar={t.avatar} color={t.color} size={48} />
+            <Avatar avatar={t.avatar} color={t.color} size={44} />
           </button>
         }
         title={t.name}
@@ -277,6 +284,8 @@ export function TeammatePage() {
             <Badge tone={STATUS_TONE[t.status]} dot>
               {STATUS_LABEL[t.status]}
             </Badge>
+            <span className="text-ink-600">·</span>
+            <ModelSelect value={t.model} onChange={(m) => void api.updateTeammate(t.id, { model: m })} />
           </span>
         }
         listening={t.listening}
@@ -291,6 +300,7 @@ export function TeammatePage() {
             tabs={[
               { id: 'overview', label: 'Overview' },
               { id: 'chat', label: 'Chat' },
+              { id: 'files', label: 'Files' },
               { id: 'memory', label: 'Memory' },
               { id: 'tasks', label: 'Tasks', count: myPending },
               { id: 'config', label: 'Configuration' }
@@ -301,6 +311,7 @@ export function TeammatePage() {
       <div className="min-h-0 flex-1 overflow-y-auto">
         {tab === 'overview' && <OverviewTab teammate={t} />}
         {tab === 'chat' && <Chat teammate={t} initialConversation={conv} />}
+        {tab === 'files' && <FilesTab teammate={t} />}
         {tab === 'tasks' && <WorkTab teammate={t} />}
         {tab === 'memory' && <MemoryTab scopeId={t.id} name={t.name} />}
         {tab === 'config' && <ProfileTab teammate={t} />}

@@ -3,27 +3,83 @@ import type { TeamlyEvent } from '@shared/types'
 
 export const api = window.teamly
 
+/** One listener on the app's event channel, shared by every component (each used to add its own). */
+const subscribers = new Set<(e: TeamlyEvent) => void>()
+let unhook: (() => void) | null = null
+export function onEvent(cb: (e: TeamlyEvent) => void): () => void {
+  subscribers.add(cb)
+  unhook ??= api.onEvent((e) => subscribers.forEach((s) => s(e)))
+  return () => {
+    subscribers.delete(cb)
+    if (subscribers.size === 0 && unhook) {
+      unhook()
+      unhook = null
+    }
+  }
+}
+
+/**
+ * Last result of every load, shared across pages. A page opened before shows its data at once and
+ * refreshes it in the background, instead of starting empty. Keyed by the load function and its inputs.
+ */
+const dataCache = new Map<string, unknown>()
+const MAX_CACHED = 200
+
+function cacheKey(load: () => unknown, deps: unknown[]): string {
+  let d = ''
+  try {
+    d = JSON.stringify(deps)
+  } catch {
+    d = String(deps.length)
+  }
+  return `${load.toString()}|${d}`
+}
+
 /** Loads data and reloads it whenever a matching app event arrives. */
 export function useData<T>(load: () => Promise<T>, deps: unknown[], reloadOn?: (e: TeamlyEvent) => boolean) {
-  const [data, setData] = useState<T | null>(null)
+  const key = cacheKey(load, deps)
+  const [state, setState] = useState<{ key: string; data: T | null }>(() => ({ key, data: (dataCache.get(key) as T | undefined) ?? null }))
   const [error, setError] = useState<string | null>(null)
   const loadRef = useRef(load)
   loadRef.current = load
+  const keyRef = useRef(key)
+  keyRef.current = key
+  // When the inputs change, show what is cached for the new ones (or nothing) rather than the old data.
+  const data = state.key === key ? state.data : ((dataCache.get(key) as T | undefined) ?? null)
+
+  const remember = (k: string, d: T | null): void => {
+    dataCache.delete(k)
+    dataCache.set(k, d)
+    if (dataCache.size > MAX_CACHED) dataCache.delete(dataCache.keys().next().value as string)
+  }
   const reload = useCallback(() => {
+    const k = keyRef.current
     loadRef.current().then(
       (d) => {
-        setData(d)
-        setError(null)
+        remember(k, d)
+        if (keyRef.current === k) {
+          setState({ key: k, data: d })
+          setError(null)
+        }
       },
-      (e: Error) => setError(e.message)
+      (e: Error) => keyRef.current === k && setError(e.message)
     )
+  }, [])
+  const setData = useCallback((next: T | null | ((cur: T | null) => T | null)) => {
+    setState((s) => {
+      const k = keyRef.current
+      const cur = s.key === k ? s.data : ((dataCache.get(k) as T | undefined) ?? null)
+      const value = typeof next === 'function' ? (next as (c: T | null) => T | null)(cur) : next
+      remember(k, value)
+      return { key: k, data: value }
+    })
   }, [])
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(reload, deps)
   useEffect(() => {
     if (!reloadOn) return
     let timer: ReturnType<typeof setTimeout> | null = null
-    const off = api.onEvent((e) => {
+    const off = onEvent((e) => {
       if (!reloadOn(e)) return
       if (timer) clearTimeout(timer)
       timer = setTimeout(reload, 120)
@@ -40,7 +96,7 @@ export function useData<T>(load: () => Promise<T>, deps: unknown[], reloadOn?: (
 export function useEvent(cb: (e: TeamlyEvent) => void, deps: unknown[]): void {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => {
-    const off = api.onEvent(cb)
+    const off = onEvent(cb)
     return () => {
       off()
     }

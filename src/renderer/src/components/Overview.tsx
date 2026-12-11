@@ -11,7 +11,7 @@ export function MembersTable({ members, leaderId, defaultModel }: { members: Tea
   const folders = useData(() => Promise.all(members.map((m) => api.teammateFolder(m.id))), [members.map((m) => m.id).join()])
   return (
     <div className="overflow-hidden rounded-xl border border-ink-700">
-      <table className="w-full text-[15px]">
+      <table className="w-full text-[14px]">
         <thead className="bg-ink-850 text-left text-[14px] text-ink-400">
           <tr>
             <th className="px-5 py-3 font-normal">Teammate</th>
@@ -52,33 +52,39 @@ export function MembersTable({ members, leaderId, defaultModel }: { members: Tea
   )
 }
 
-/** Chat app cards: the Slack connection and where this teammate or group listens. */
+/** Where this teammate or group can be reached: Teamly's own chat (always on) and, optionally, Slack. */
 export function ChatAppCards({ status, group }: { status: ConnectorStatus | null; group?: Group }) {
   const connected = status?.slack === 'connected'
   return (
     <div className="grid grid-cols-2 gap-4">
-      <Link to="/settings" className="flex items-center gap-4 rounded-xl border border-ink-700 bg-white p-5 hover:border-ink-600">
+      <div className="flex items-center gap-4 rounded-xl border border-ink-700 bg-white p-5">
+        <span className="flex h-12 w-12 items-center justify-center rounded-xl bg-mint-400/10 text-mint-400">{group ? <Hash size={22} /> : <MessageSquare size={22} />}</span>
+        <div>
+          <p className="text-[14px] font-medium">Teamly chat</p>
+          <p className="text-[14px] text-ink-400">
+            {group ? `Always on · ${group.memberIds.length} teammates in this group` : 'Always on · chat or @mention here, no setup needed'}
+          </p>
+        </div>
+      </div>
+      <Link to="/settings" className="flex items-center gap-4 rounded-xl border border-dashed border-ink-700 bg-white p-5 hover:border-ink-600">
         <span className="flex h-12 w-12 items-center justify-center rounded-xl bg-ink-850 text-[#4A154B]">
           <Slack size={22} />
         </span>
         <div>
-          <p className="text-[16px] font-medium">Slack · Teamly bot</p>
-          <p className="text-[14px] text-ink-400">{connected ? 'Connected' : status?.slack === 'error' ? 'Connection error' : 'Not connected yet. Add tokens in Settings.'}</p>
-        </div>
-      </Link>
-      <div className="flex items-center gap-4 rounded-xl border border-ink-700 bg-white p-5">
-        <span className="flex h-12 w-12 items-center justify-center rounded-xl bg-ink-850 text-mint-400">{group ? <Hash size={22} /> : <MessageSquare size={22} />}</span>
-        <div>
-          <p className="text-[16px] font-medium">{group ? 'Bound channel' : 'Mentions and direct messages'}</p>
+          <p className="text-[14px] font-medium">
+            Slack <span className="text-[13px] font-normal text-ink-400">· optional</span>
+          </p>
           <p className="text-[14px] text-ink-400">
-            {group
-              ? group.slackChannel
-                ? `Channel ${group.slackChannel} · ${group.memberIds.length} teammates`
-                : 'No channel bound yet. Add one under Configuration.'
-              : 'Mention the bot with this teammate’s name, or DM the bot'}
+            {connected
+              ? group?.slackChannel
+                ? `Connected · channel ${group.slackChannel}`
+                : 'Connected'
+              : status?.slack === 'error'
+                ? 'Connection error. Check Settings.'
+                : 'Also answer in Slack. Set up in Settings.'}
           </p>
         </div>
-      </div>
+      </Link>
     </div>
   )
 }
@@ -90,7 +96,7 @@ export function Facts({ items }: { items: { label: string; value: React.ReactNod
       {items.map((it, i) => (
         <div key={it.label} className={cx('px-5 py-4', i > 0 && 'border-l border-ink-700')}>
           <p className="text-[13px] text-ink-400">{it.label}</p>
-          <div className="mt-1 truncate text-[16px] font-medium">{it.value}</div>
+          <div className="mt-1 truncate text-[14px] font-medium">{it.value}</div>
         </div>
       ))}
     </div>

@@ -1,8 +1,23 @@
 import { Check, Copy, FolderOpen } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import type { SecretName, Settings } from '@shared/types'
+import type { SecretName, Settings, UninstallInfo } from '@shared/types'
 import { ModelPicker } from '../components/ModelPicker'
-import { Badge, Button, Card, ErrorNote, Field, Input, PageHeader } from '../components/ui'
+import { UpdateSettings } from '../components/UpdatePill'
+import { Badge, Button, Card, ErrorNote, Field, Input, PageHeader, Toggle, cx } from '../components/ui'
+
+const LANGUAGES = ['auto', 'English', 'Hindi', 'Telugu', 'Tamil', 'Kannada', 'Malayalam', 'Marathi', 'Bengali', 'Spanish', 'French', 'German', 'Portuguese', 'Japanese', 'Chinese', 'Arabic']
+
+function Switch({ title, hint, checked, onChange }: { title: string; hint: string; checked: boolean; onChange: (v: boolean) => void }) {
+  return (
+    <div className="flex items-start justify-between gap-6">
+      <div>
+        <p className="text-sm font-medium">{title}</p>
+        <p className="text-xs text-ink-400">{hint}</p>
+      </div>
+      <Toggle checked={checked} onChange={onChange} label={title} />
+    </div>
+  )
+}
 import { api, useData } from '../lib'
 
 function Secret({ label, name, has, placeholder, hint, onSave }: { label: string; name: SecretName; has: boolean; placeholder: string; hint?: React.ReactNode; onSave: (n: SecretName, v: string) => Promise<void> }) {
@@ -66,10 +81,51 @@ export function SettingsPage() {
   const curl = info.data ? `curl -X POST http://127.0.0.1:${info.data.port}/api/teammates/Ada/tasks \\\n  -H "Authorization: Bearer ${info.data.token}" \\\n  -d '{"text":"Summarise open issues in acme/app"}'` : ''
 
   return (
-    <div>
+    <div className="mx-auto w-full max-w-[960px]">
       <PageHeader title="Settings" subtitle="Everything here is stored on this computer. Keys are encrypted with your system keychain." />
-      <div className="max-w-3xl space-y-5 px-10 py-6">
+      <div className="space-y-5 px-10 py-6">
         <ErrorNote>{err}</ErrorNote>
+
+        <Section title="Updates" hint="Teamly downloads new versions in the background from its GitHub releases and installs them when you restart.">
+          <UpdateSettings />
+        </Section>
+
+        <Section title="Preferences" hint="How teammates talk and learn, and how Teamly runs on this computer.">
+          <Field label="Your name" hint="Shown in the sidebar and used by your personal avatar.">
+            <Input
+              defaultValue={local.userName}
+              onBlur={(e) => e.target.value.trim() && e.target.value.trim() !== local.userName && void save({ userName: e.target.value.trim() })}
+              className="w-64"
+            />
+          </Field>
+          <Field label="Welcome tour" hint="Walk through setup again: your name, AI connection and first teammates. Nothing is deleted.">
+            <Button onClick={() => (location.hash = '#/welcome')}>Replay onboarding</Button>
+          </Field>
+          <Field label="Interface size" hint="Makes text and spacing larger or smaller. Ctrl + and Ctrl − work anywhere; Ctrl 0 resets.">
+            <ZoomPicker />
+          </Field>
+          <Field label="Reply language" hint="The language teammates answer in.">
+            <select
+              value={local.responseLanguage}
+              onChange={(e) => void save({ responseLanguage: e.target.value })}
+              className="h-9 w-64 rounded-lg border border-ink-700 bg-ink-950 px-3 text-sm focus:border-brand-500 focus:outline-none"
+            >
+              {LANGUAGES.map((l) => (
+                <option key={l} value={l}>
+                  {l === 'auto' ? 'Same as the message' : l}
+                </option>
+              ))}
+            </select>
+          </Field>
+          <Switch
+            title="Self-evolving skills"
+            hint="After a long task that went well, a teammate may turn what it did into a reusable skill. You'll see them on the Skills page."
+            checked={local.selfEvolve}
+            onChange={(v) => void save({ selfEvolve: v })}
+          />
+          <Switch title="Launch at login" hint="Start Teamly in the tray when you sign in, so schedules and Slack keep working." checked={local.launchAtLogin} onChange={(v) => void save({ launchAtLogin: v })} />
+          <Switch title="Keep the computer awake" hint="Stop the computer from sleeping while a teammate is working." checked={local.keepAwake} onChange={(v) => void save({ keepAwake: v })} />
+        </Section>
 
         <Section title="Workspace folder" hint="Teammates, chats, memory, knowledge and files live here.">
           <div className="flex items-center gap-2 rounded-lg border border-ink-700 bg-ink-950 px-3 py-2.5 font-mono text-xs">
@@ -111,7 +167,7 @@ export function SettingsPage() {
           {c.data?.embedderError && <p className="text-xs text-rose-400">{c.data.embedderError}</p>}
         </Section>
 
-        <Section title="Slack" hint="Create a Slack app with Socket Mode on, add the bot to channels, then paste its two tokens. Mention the bot (optionally with a teammate's name) to give work." status={<Badge tone={tone(c.data?.slack)}>{c.data?.slack}</Badge>}>
+        <Section title="Slack (optional)" hint="Teamly has its own team chat, so you don't need Slack. Connect it only if your team also wants to talk to teammates there. Create a Slack app with Socket Mode on, add the bot to channels, then paste its two tokens. Mention the bot (optionally with a teammate's name) to give work." status={<Badge tone={tone(c.data?.slack)}>{c.data?.slack}</Badge>}>
           <Secret label="Bot token" name="slackBotToken" has={local.hasSlackBotToken} placeholder="xoxb-…" onSave={saveSecret} />
           <Secret label="App-level token (Socket Mode)" name="slackAppToken" has={local.hasSlackAppToken} placeholder="xapp-…" onSave={saveSecret} />
           {c.data?.slackError && <p className="text-xs text-rose-400">{c.data.slackError}</p>}
@@ -135,7 +191,99 @@ export function SettingsPage() {
             </button>
           </div>
         </Section>
+
+        <Section title="Uninstall Teamly" hint="Remove Teamly from this computer. Your teammates, chats and files stay unless you choose to remove them too.">
+          <UninstallTeamly />
+        </Section>
       </div>
+    </div>
+  )
+}
+
+/** Removes Teamly the way this platform expects. Data goes to the Recycle Bin / Trash, so it can be restored. */
+function UninstallTeamly() {
+  const [info, setInfo] = useState<UninstallInfo | null>(null)
+  const [removeData, setRemoveData] = useState(false)
+  const [confirming, setConfirming] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [message, setMessage] = useState<string | null>(null)
+  useEffect(() => {
+    // A window whose preload predates this feature (an app restart away) has no uninstall API: show nothing then.
+    if (typeof api.uninstallInfo !== 'function') return
+    void api.uninstallInfo().then(setInfo, () => setInfo(null))
+  }, [])
+  if (!info) return null
+  const go = async (): Promise<void> => {
+    setBusy(true)
+    const r = await api.uninstall(removeData).catch((e: Error) => ({ ok: false, message: e.message }))
+    setBusy(false)
+    setConfirming(false)
+    if (r.message) setMessage(r.message)
+  }
+  return (
+    <div className="space-y-3">
+      <p className="text-[13px] text-ink-300">{info.note}</p>
+      {info.supported && (
+        <>
+          <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-ink-700 bg-ink-850 px-3.5 py-3">
+            <input type="checkbox" className="mt-0.5 accent-rose-500" checked={removeData} onChange={(e) => setRemoveData(e.target.checked)} />
+            <span className="text-[13px]">
+              <span className="font-medium text-ink-100">Also remove my teammates, chats, memory and files</span>
+              <span className="mt-1 block text-ink-400">Moved to the {navigator.userAgent.includes('Mac') ? 'Trash' : 'Recycle Bin'}, so you can still restore them:</span>
+              {info.dataDirs.map((d) => (
+                <span key={d} className="mt-0.5 block font-mono text-[11.5px] text-ink-400">{d}</span>
+              ))}
+              {info.keptDirs.map((d) => (
+                <span key={d} className="mt-1 block text-ink-400">
+                  Kept, because it isn't a Teamly-only folder: <span className="font-mono text-[11.5px]">{d}</span>
+                </span>
+              ))}
+            </span>
+          </label>
+          {confirming ? (
+            <div className="flex flex-wrap items-center gap-2 rounded-xl border border-rose-400/30 bg-rose-400/5 px-3.5 py-3">
+              <span className="mr-auto text-[13px] text-rose-500">
+                {removeData ? 'Teamly and your data will be removed.' : 'Teamly will be removed. Your data stays.'} Running tasks stop now.
+              </span>
+              <Button variant="ghost" onClick={() => setConfirming(false)} disabled={busy}>Cancel</Button>
+              <Button variant="danger" onClick={() => void go()} disabled={busy}>{busy ? 'Closing Teamly…' : 'Yes, uninstall'}</Button>
+            </div>
+          ) : (
+            <Button variant="danger" onClick={() => setConfirming(true)}>Uninstall Teamly…</Button>
+          )}
+        </>
+      )}
+      {message && <p className="text-[13px] text-ink-300">{message}</p>}
+    </div>
+  )
+}
+
+const ZOOMS = [
+  { v: 1, label: 'Compact' },
+  { v: 1.1, label: 'Comfortable' },
+  { v: 1.2, label: 'Large' },
+  { v: 1.3, label: 'Extra large' }
+]
+
+function ZoomPicker() {
+  const [zoom, setZoomState] = useState<number | null>(null)
+  useEffect(() => {
+    void api.getZoom().then(setZoomState)
+  }, [])
+  return (
+    <div className="inline-flex rounded-xl border border-ink-700 bg-ink-850 p-1">
+      {ZOOMS.map((z) => (
+        <button
+          key={z.v}
+          onClick={async () => setZoomState(await api.setZoom(z.v))}
+          className={cx(
+            'rounded-lg px-3 py-1.5 text-[13px] transition-all duration-200',
+            zoom !== null && Math.abs(zoom - z.v) < 0.01 ? 'bg-white font-medium text-ink-100 shadow-[0_1px_3px_rgba(16,24,40,0.12)]' : 'text-ink-400 hover:text-ink-100'
+          )}
+        >
+          {z.label}
+        </button>
+      ))}
     </div>
   )
 }

@@ -1,7 +1,7 @@
 import type { Skill, TeammateInput } from '@shared/types'
 import { DEFAULT_APPROVAL_TOOLS } from './tools'
 
-export const BUILTIN_SKILLS: Omit<Skill, 'builtin'>[] = [
+export const BUILTIN_SKILLS: Omit<Skill, 'builtin' | 'source'>[] = [
   {
     id: 'skill-plan',
     name: 'Turn a discussion into a plan',
@@ -52,6 +52,12 @@ const allTools = [
   'list_files',
   'read_file',
   'write_file',
+  'create_presentation',
+  'create_document',
+  'create_spreadsheet',
+  'create_pdf',
+  'convert_file',
+  'run_command',
   'fetch_url',
   'github_list_issues',
   'github_get_issue',
@@ -105,7 +111,7 @@ export const TEMPLATES: TeammateTemplate[] = [
     color: '#12A594',
     instructions: 'You find and verify information. Always cite where each fact came from. Prefer primary sources.',
     boundaries: 'Never present a guess as a fact. Never share internal documents outside the team.',
-    tools: ['remember', 'recall', 'search_knowledge', 'list_files', 'read_file', 'write_file', 'fetch_url', 'slack_post_message'],
+    tools: ['remember', 'recall', 'search_knowledge', 'list_files', 'read_file', 'write_file', 'create_presentation', 'create_document', 'create_spreadsheet', 'create_pdf', 'convert_file', 'fetch_url', 'slack_post_message'],
     approvalTools: ['slack_post_message'],
     skillIds: ['skill-research'],
     model: null
@@ -137,7 +143,7 @@ export const TEMPLATES: TeammateTemplate[] = [
     instructions:
       'You care about clear, consistent interfaces. Review specs, screens and copy for usability problems, name the exact element and the fix, and keep suggestions small and concrete.',
     boundaries: 'Never publish or share designs outside the team. Never change product scope.',
-    tools: ['remember', 'recall', 'search_knowledge', 'list_files', 'read_file', 'write_file', 'fetch_url', 'github_list_issues', 'github_get_issue', 'github_create_issue', 'slack_post_message'],
+    tools: ['remember', 'recall', 'search_knowledge', 'list_files', 'read_file', 'write_file', 'create_presentation', 'create_document', 'create_spreadsheet', 'create_pdf', 'convert_file', 'fetch_url', 'github_list_issues', 'github_get_issue', 'github_create_issue', 'slack_post_message'],
     approvalTools: ['github_create_issue', 'slack_post_message'],
     skillIds: ['skill-plan', 'skill-code-review'],
     model: null
@@ -185,7 +191,7 @@ export const TEMPLATES: TeammateTemplate[] = [
     instructions:
       'You turn data into decisions. Read the files you are given, check the data for gaps first, then report the three most important findings with the numbers behind them. Save tables and longer reports with write_file.',
     boundaries: 'Never present an estimate as an exact figure. Say how confident you are.',
-    tools: ['remember', 'recall', 'search_knowledge', 'list_files', 'read_file', 'write_file', 'fetch_url'],
+    tools: ['remember', 'recall', 'search_knowledge', 'list_files', 'read_file', 'write_file', 'create_presentation', 'create_document', 'create_spreadsheet', 'create_pdf', 'convert_file', 'run_command', 'fetch_url'],
     approvalTools: [],
     skillIds: ['skill-research', 'skill-standup'],
     model: null
@@ -201,7 +207,7 @@ export const TEMPLATES: TeammateTemplate[] = [
     instructions:
       'You write clear docs and release notes. Read the related issues, pull requests and docs, then draft in plain language for the stated reader. Keep sentences short and lead with what changed for the reader.',
     boundaries: 'Never publish anything; drafts only. Never invent features or dates.',
-    tools: ['remember', 'recall', 'search_knowledge', 'list_files', 'read_file', 'write_file', 'github_list_issues', 'github_get_issue', 'github_read_file', 'slack_post_message'],
+    tools: ['remember', 'recall', 'search_knowledge', 'list_files', 'read_file', 'write_file', 'create_presentation', 'create_document', 'create_spreadsheet', 'create_pdf', 'convert_file', 'github_list_issues', 'github_get_issue', 'github_read_file', 'slack_post_message'],
     approvalTools: ['slack_post_message'],
     skillIds: ['skill-standup'],
     model: null

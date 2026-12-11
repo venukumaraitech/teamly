@@ -1,7 +1,7 @@
 import { avatarSrc, isBuddy, isFace } from '../avatar/face'
 import { X } from 'lucide-react'
 import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode, TextareaHTMLAttributes } from 'react'
-import { useEffect } from 'react'
+import { createContext, useContext, useEffect } from 'react'
 
 const cx = (...c: (string | false | null | undefined)[]): string => c.filter(Boolean).join(' ')
 
@@ -16,11 +16,13 @@ export function Button({
     <button
       {...props}
       className={cx(
-        'inline-flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg font-medium transition-colors disabled:opacity-50 disabled:pointer-events-none focus-visible:outline-2 focus-visible:outline-brand-400',
-        size === 'sm' ? 'h-7 px-2.5 text-xs' : 'h-9 px-3.5 text-sm',
-        variant === 'primary' && 'bg-ink-100 text-white hover:bg-black',
-        variant === 'accent' && 'bg-brand-500 text-white hover:bg-brand-400',
-        variant === 'secondary' && 'bg-white text-ink-100 hover:bg-ink-850 border border-ink-700 shadow-[0_1px_0_rgba(0,0,0,0.03)]',
+        'inline-flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-[10px] font-medium transition-[background-color,box-shadow,transform,color] duration-200 ease-out active:scale-[0.97] disabled:opacity-50 disabled:pointer-events-none focus-visible:outline-2 focus-visible:outline-brand-400',
+        size === 'sm' ? 'h-7 px-2.5 text-xs' : 'h-8 px-3 text-[13px]',
+        variant === 'primary' &&
+          'bg-[linear-gradient(180deg,#2bc067_0%,#16a34a_55%,#12893e_100%)] text-white shadow-[0_1px_2px_rgba(15,111,51,0.35),inset_0_1px_0_rgba(255,255,255,0.25)] hover:shadow-[0_8px_20px_-6px_rgba(22,163,74,0.6),inset_0_1px_0_rgba(255,255,255,0.28)]',
+        variant === 'accent' &&
+          'bg-[linear-gradient(180deg,#2bc067_0%,#16a34a_55%,#12893e_100%)] text-white shadow-[0_1px_2px_rgba(15,111,51,0.35),inset_0_1px_0_rgba(255,255,255,0.25)] hover:shadow-[0_8px_20px_-6px_rgba(22,163,74,0.6),inset_0_1px_0_rgba(255,255,255,0.28)]',
+        variant === 'secondary' && 'bg-white text-ink-100 hover:bg-ink-850 border border-ink-700 shadow-[0_1px_2px_rgba(16,24,40,0.05)] hover:border-ink-600',
         variant === 'ghost' && 'text-ink-300 hover:text-ink-100 hover:bg-ink-800',
         variant === 'danger' && 'bg-white text-rose-400 hover:bg-rose-400/5 border border-rose-400/30',
         className
@@ -31,7 +33,7 @@ export function Button({
 
 export function Card({ className, children, ...rest }: { className?: string; children: ReactNode } & React.HTMLAttributes<HTMLDivElement>) {
   return (
-    <div {...rest} className={cx('rounded-xl border border-ink-700 bg-white', className)}>
+    <div {...rest} className={cx('rounded-2xl border border-ink-700 bg-white shadow-[var(--shadow-card)]', className)}>
       {children}
     </div>
   )
@@ -41,7 +43,7 @@ export function SectionTitle({ title, hint, action }: { title: string; hint?: st
   return (
     <div className="mb-3 flex items-end justify-between gap-4">
       <div>
-        <h2 className="text-[17px] font-semibold text-ink-100">{title}</h2>
+        <h2 className="text-[15px] font-semibold text-ink-100">{title}</h2>
         {hint && <p className="mt-0.5 text-xs text-ink-400">{hint}</p>}
       </div>
       {action}
@@ -130,7 +132,7 @@ export function Toggle({ checked, onChange, label }: { checked: boolean; onChang
       aria-checked={checked}
       aria-label={label}
       onClick={() => onChange(!checked)}
-      className={cx('relative h-5 w-9 shrink-0 rounded-full transition-colors', checked ? 'bg-mint-400' : 'bg-ink-600')}
+      className={cx('relative h-5 w-9 shrink-0 rounded-full transition-colors', checked ? 'bg-brand-500' : 'bg-ink-600')}
     >
       <span className={cx('absolute top-0.5 h-4 w-4 rounded-full bg-white shadow transition-all', checked ? 'left-[18px]' : 'left-0.5')} />
     </button>
@@ -139,13 +141,13 @@ export function Toggle({ checked, onChange, label }: { checked: boolean; onChang
 
 export function Tabs<T extends string>({ value, onChange, tabs }: { value: T; onChange: (v: T) => void; tabs: { id: T; label: string; count?: number }[] }) {
   return (
-    <div className="flex gap-4 border-b border-ink-700">
+    <div className="flex gap-5 border-b border-ink-700">
       {tabs.map((t) => (
         <button
           key={t.id}
           onClick={() => onChange(t.id)}
           className={cx(
-            '-mb-px border-b-2 px-1 py-2.5 text-[15px] transition-colors',
+            '-mb-px border-b-2 px-0.5 pb-2.5 pt-1 text-[14px] transition-colors',
             value === t.id ? 'border-ink-100 font-medium text-ink-100' : 'border-transparent text-ink-400 hover:text-ink-100'
           )}
         >
@@ -190,12 +192,20 @@ export function ErrorNote({ children }: { children: ReactNode }) {
   return <div className="rounded-lg border border-rose-400/30 bg-rose-400/5 px-3 py-2 text-xs text-rose-400">{children}</div>
 }
 
+/** Pages shown inside a hub (Capabilities & Resources) hide their own header. */
+const Embedded = createContext(false)
+export function EmbeddedPage({ children }: { children: ReactNode }) {
+  return <Embedded.Provider value={true}>{children}</Embedded.Provider>
+}
+
 export function PageHeader({ title, subtitle, actions }: { title: ReactNode; subtitle?: ReactNode; actions?: ReactNode }) {
+  const embedded = useContext(Embedded)
+  if (embedded) return null
   return (
     <div className="drag flex items-start justify-between gap-4 px-10 pb-5 pt-9">
       <div className="no-drag">
-        <h1 className="text-[28px] font-semibold tracking-tight">{title}</h1>
-        {subtitle && <p className="mt-1 text-sm text-ink-400">{subtitle}</p>}
+        <h1 className="text-[24px] font-semibold tracking-tight text-[#141414]">{title}</h1>
+        {subtitle && <p className="mt-1 text-[13px] text-[#636261]">{subtitle}</p>}
       </div>
       {actions && <div className="no-drag flex items-center gap-2">{actions}</div>}
     </div>

@@ -26,7 +26,7 @@ export function BoardPage() {
             <div key={col.id} className="flex min-h-0 flex-col rounded-xl bg-ink-850 p-3">
               <div className="mb-3 flex items-center gap-2 px-1">
                 <span className={cx('h-2 w-2 rounded-full', col.dot)} />
-                <span className="text-[15px] font-medium">{col.label}</span>
+                <span className="text-[14px] font-medium">{col.label}</span>
                 <span className="text-[13px] text-ink-400">{items.length}</span>
               </div>
               <div className="min-h-0 flex-1 space-y-2 overflow-y-auto">
